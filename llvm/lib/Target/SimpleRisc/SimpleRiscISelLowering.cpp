@@ -49,8 +49,8 @@ SimpleRiscTargetLowering::SimpleRiscTargetLowering(const TargetMachine &TM,
   // Set operations that need custom lowering
   setOperationAction(ISD::BR_CC, MVT::i32, Custom);
   setOperationAction(ISD::BRCOND, MVT::Other, Custom);
-  setOperationAction(ISD::SETCC, MVT::i32, Custom);
-  setOperationAction(ISD::SELECT, MVT::i32, Custom);
+  setOperationAction(ISD::SETCC, MVT::i32, Expand);  // Let LLVM expand to branches
+  setOperationAction(ISD::SELECT, MVT::i32, Expand);  // Let LLVM expand to branches
   setOperationAction(ISD::GlobalAddress, MVT::i32, Custom);
   setOperationAction(ISD::ExternalSymbol, MVT::i32, Custom);
 
@@ -92,13 +92,10 @@ SDValue SimpleRiscTargetLowering::LowerOperation(SDValue Op,
                                                  SelectionDAG &DAG) const {
   switch (Op.getOpcode()) {
   default:
+    errs() << "Unimplemented operation: " << Op.getNode()->getOperationName(&DAG) << "\n";
     report_fatal_error("unimplemented operand");
   case ISD::BRCOND:
     return LowerBRCOND(Op, DAG);
-  case ISD::SETCC:
-    return LowerSETCC(Op, DAG);
-  case ISD::SELECT:
-    return LowerSELECT(Op, DAG);
   case ISD::GlobalAddress:
     return LowerGlobalAddress(Op, DAG);
   case ISD::ExternalSymbol:
@@ -152,13 +149,19 @@ SDValue SimpleRiscTargetLowering::LowerSETCC(SDValue Op,
   // Emit CMP to set FLAGS
   SDValue Cmp = DAG.getNode(SimpleRiscISD::CMP, DL, MVT::Glue, LHS, RHS);
 
-  // For now, we'll expand SETCC to a sequence of instructions
-  // This is a simplified version - a full implementation would
-  // use the FLAGS register more efficiently
+  // SETCC should produce 0 or 1 based on the condition
+  // For simplicity, we'll use a SELECT_CC-like approach
+  // This creates: result = (LHS cc RHS) ? 1 : 0
   
-  // Create a pseudo-instruction that will be expanded later
-  // For now, just report that we need to implement this
-  report_fatal_error("SETCC lowering not fully implemented yet");
+  SDValue One = DAG.getConstant(1, DL, MVT::i32);
+  SDValue Zero = DAG.getConstant(0, DL, MVT::i32);
+  
+  // Create a SELECT node that will be expanded
+  // SELECT (setcc LHS, RHS, CC), 1, 0
+  SDValue SetCC = DAG.getNode(ISD::SELECT, DL, MVT::i32,
+                              Op, One, Zero);
+  
+  return SetCC;
 }
 
 //===----------------------------------------------------------------------===//

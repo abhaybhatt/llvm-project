@@ -219,10 +219,16 @@ def LD : SimpleRisc_Imm<OPC_LD.Value, (outs GPR:$rd), (ins GPR:$rs1, simm16:$imm
                         "ld", "$rd, [$rs1, $imm]",
                         [(set i32:$rd, (load (add i32:$rs1, simm16:$imm)))]>;
 
-// ST - Store word to memory
+// ST - Store word to memory (no pattern in instruction itself)
 def ST : SimpleRisc_Imm<OPC_ST.Value, (outs), (ins GPR:$rd, GPR:$rs1, simm16:$imm),
-                        "st", "$rd, [$rs1, $imm]",
-                        [(store i32:$rd, (add i32:$rs1, simm16:$imm))]>;
+                        "st", "$rd, [$rs1, $imm]", []>;
+
+// Store patterns
+def : Pat<(store GPR:$val, GPR:$addr),
+          (ST GPR:$val, GPR:$addr, 0)>;
+
+def : Pat<(store GPR:$val, (add GPR:$addr, simm16:$offset)),
+          (ST GPR:$val, GPR:$addr, simm16:$offset)>;
 
 //===----------------------------------------------------------------------===//
 // Branch Instructions

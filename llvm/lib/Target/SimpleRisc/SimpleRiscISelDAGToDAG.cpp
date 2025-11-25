@@ -88,6 +88,19 @@ void SimpleRiscDAGToDAGISel::Select(SDNode *N) {
   default:
     break;
 
+  case ISD::STORE: {
+    // Handle store: store val, addr
+    SDValue Chain = N->getOperand(0);
+    SDValue Val = N->getOperand(1);
+    SDValue Addr = N->getOperand(2);
+    
+    // Simple store with zero offset
+    SDValue Ops[] = {Val, Addr, CurDAG->getTargetConstant(0, DL, MVT::i32), Chain};
+    SDNode *Store = CurDAG->getMachineNode(SimpleRisc::ST, DL, MVT::Other, Ops);
+    ReplaceNode(N, Store);
+    return;
+  }
+
   case SimpleRiscISD::BR_CC:
     selectBR_CC(N);
     return;
