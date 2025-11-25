@@ -94,11 +94,65 @@ void SimpleRiscDAGToDAGISel::Select(SDNode *N) {
     SDValue Val = N->getOperand(1);
     SDValue Addr = N->getOperand(2);
     
+    // Check if address is a FrameIndex
+    if (FrameIndexSDNode *FIN = dyn_cast<FrameIndexSDNode>(Addr)) {
+      // Store to stack slot: ST val, [R14, FI]
+      SDValue FI = CurDAG->getTargetFrameIndex(FIN->getIndex(), MVT::i32);
+      SDValue Ops[] = {Val, CurDAG->getRegister(SimpleRisc::R14, MVT::i32), FI, Chain};
+      SDNode *Store = CurDAG->getMachineNode(SimpleRisc::ST, DL, MVT::Other, Ops);
+      ReplaceNode(N, Store);
+      return;
+    }
+    
+    // Check if address is ADD with FrameIndex
+    if (Addr.getOpcode() == ISD::ADD) {
+      if (FrameIndexSDNode *FIN = dyn_cast<FrameIndexSDNode>(Addr.getOperand(0))) {
+        // ST val, [R14, FI + offset]
+        SDValue FI = CurDAG->getTargetFrameIndex(FIN->getIndex(), MVT::i32);
+        SDValue Offset = Addr.getOperand(1);
+        SDValue Ops[] = {Val, CurDAG->getRegister(SimpleRisc::R14, MVT::i32), FI, Chain};
+        SDNode *Store = CurDAG->getMachineNode(SimpleRisc::ST, DL, MVT::Other, Ops);
+        ReplaceNode(N, Store);
+        return;
+      }
+    }
+    
     // Simple store with zero offset
     SDValue Ops[] = {Val, Addr, CurDAG->getTargetConstant(0, DL, MVT::i32), Chain};
     SDNode *Store = CurDAG->getMachineNode(SimpleRisc::ST, DL, MVT::Other, Ops);
     ReplaceNode(N, Store);
     return;
+  }
+  
+  case ISD::LOAD: {
+    // Handle load: load addr
+    SDValue Chain = N->getOperand(0);
+    SDValue Addr = N->getOperand(1);
+    
+    // Check if address is a FrameIndex
+    if (FrameIndexSDNode *FIN = dyn_cast<FrameIndexSDNode>(Addr)) {
+      // Load from stack slot: LD rd, [R14, FI]
+      SDValue FI = CurDAG->getTargetFrameIndex(FIN->getIndex(), MVT::i32);
+      SDValue Ops[] = {CurDAG->getRegister(SimpleRisc::R14, MVT::i32), FI, Chain};
+      SDNode *Load = CurDAG->getMachineNode(SimpleRisc::LD, DL, MVT::i32, MVT::Other, Ops);
+      ReplaceNode(N, Load);
+      return;
+    }
+    
+    // Check if address is ADD with FrameIndex
+    if (Addr.getOpcode() == ISD::ADD) {
+      if (FrameIndexSDNode *FIN = dyn_cast<FrameIndexSDNode>(Addr.getOperand(0))) {
+        // LD rd, [R14, FI + offset]
+        SDValue FI = CurDAG->getTargetFrameIndex(FIN->getIndex(), MVT::i32);
+        SDValue Ops[] = {CurDAG->getRegister(SimpleRisc::R14, MVT::i32), FI, Chain};
+        SDNode *Load = CurDAG->getMachineNode(SimpleRisc::LD, DL, MVT::i32, MVT::Other, Ops);
+        ReplaceNode(N, Load);
+        return;
+      }
+    }
+    
+    // Let TableGen handle normal loads
+    break;
   }
 
   case SimpleRiscISD::BR_CC:
@@ -146,23 +200,24 @@ void SimpleRiscDAGToDAGISel::selectBR_CC(SDNode *N) {
     Opc = SimpleRisc::BEQ;
     break;
   case ISD::SETNE:
-    // We don't have BNE, so we need to invert the condition
-    // For now, report error - we'll implement this later
-    report_fatal_error("SETNE not implemented yet - need to add BNE instruction");
+    Opc = SimpleRisc::BNE;
+    break;
   case ISD::SETGT:
+  case ISD::SETUGT:
     Opc = SimpleRisc::BGT;
     break;
   case ISD::SETLT:
-    // For LT, we swap operands and use BGT
-    // But the CMP already happened, so we need to handle this in lowering
-    report_fatal_error("SETLT should be handled in lowering by swapping operands");
-  case ISD::SETGE:
-  case ISD::SETLE:
-  case ISD::SETUGT:
   case ISD::SETULT:
+    Opc = SimpleRisc::BLT;
+    break;
+  case ISD::SETGE:
   case ISD::SETUGE:
+    Opc = SimpleRisc::BGE;
+    break;
+  case ISD::SETLE:
   case ISD::SETULE:
-    report_fatal_error("Condition code not supported yet");
+    Opc = SimpleRisc::BLE;
+    break;
   }
 
   // Build the branch instruction

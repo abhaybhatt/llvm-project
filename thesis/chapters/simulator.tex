@@ -1,0 +1,500 @@
+\chapter{Web-Based Interactive Simulator}
+
+\section{Overview}
+
+This chapter describes the implementation of the web-based interactive simulator that provides real-time visualization of pipeline execution, hazard detection, and performance metrics.
+
+\section{Technology Stack}
+
+\subsection{Frontend Framework}
+
+\begin{itemize}
+    \item \textbf{React 18:} Component-based UI framework
+    \item \textbf{TypeScript:} Type-safe JavaScript
+    \item \textbf{Vite:} Fast build tool and dev server
+    \item \textbf{Tailwind CSS v4:} Utility-first CSS framework
+\end{itemize}
+
+\subsection{Architecture}
+
+\begin{itemize}
+    \item \textbf{Component-Based:} Modular, reusable UI components
+    \item \textbf{State Management:} React hooks (useState, useEffect)
+    \item \textbf{Type Safety:} Full TypeScript coverage
+    \item \textbf{Responsive Design:} Works on desktop and tablets
+\end{itemize}
+
+\section{User Interface Design}
+
+\subsection{Design Principles}
+
+\begin{enumerate}
+    \item \textbf{Educational Focus:} Clear, intuitive visualization
+    \item \textbf{Visual Feedback:} Color-coded states for quick understanding
+    \item \textbf{Minimal Clutter:} Focus on essential information
+    \item \textbf{Professional Aesthetic:} Terminal-inspired green/black theme
+\end{enumerate}
+
+\subsection{Color Scheme}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Element} & \textbf{Color} & \textbf{Purpose} \\
+\hline
+Background & Black (\#000000) & Main background \\
+Primary Text & Bright Green (\#00FF00) & Headers, labels \\
+Secondary Text & Light Green (\#88FF88) & Body text \\
+Normal Instruction & Green (\#22C55E) & Active instruction \\
+Stalled Instruction & Yellow (\#EAB308) & Data-lock stall \\
+Bubble (NOP) & Red (\#EF4444) & Pipeline bubble \\
+Empty Cell & Gray (\#374151) & No instruction \\
+Code Background & Dark Gray (\#1F2937) & Code editor \\
+\hline
+\end{tabular}
+\caption{UI Color Scheme}
+\end{table}
+
+\subsection{Layout Structure}
+
+\begin{verbatim}
++--------------------------------------------------+
+|                    Header                         |
+|  SimpleRisc Simulator - Controls - Status         |
++--------------------------------------------------+
+|                                                   |
+|  +------------------+  +----------------------+   |
+|  |                  |  |                      |   |
+|  |  Code Editor     |  |  Register View       |   |
+|  |                  |  |                      |   |
+|  |  (600px height)  |  |  R0-R15 values       |   |
+|  |                  |  |  FLAGS               |   |
+|  |  Current line    |  |                      |   |
+|  |  highlighted     |  |                      |   |
+|  |                  |  |                      |   |
+|  +------------------+  +----------------------+   |
+|                                                   |
+|  +--------------------------------------------+   |
+|  |          Pipeline Visualization            |   |
+|  |                                            |   |
+|  |  Grid: Cycles x Stages                     |   |
+|  |  Color-coded cells                         |   |
+|  |  Hazard summary                            |   |
+|  |  Performance metrics                       |   |
+|  +--------------------------------------------+   |
+|                                                   |
++--------------------------------------------------+
+\end{verbatim}
+
+\section{Core Components}
+
+\subsection{CodeEditor Component}
+
+Displays assembly code with syntax highlighting and current line indicator:
+
+\begin{lstlisting}[language=TypeScript, caption=CodeEditor Component]
+interface CodeEditorProps {
+  code: string;
+  currentLine: number;
+  onChange: (code: string) => void;
+}
+
+export function CodeEditor({ code, currentLine, onChange }: 
+    CodeEditorProps) {
+  const lines = code.split('\n');
+  
+  return (
+    <div className="bg-gray-900 rounded-lg p-4">
+      <div className="font-mono text-sm">
+        {lines.map((line, index) => (
+          <div key={index} className={`
+            flex items-center py-1
+            ${index === currentLine ? 
+              'bg-green-900/20 border-l-4 border-green-500' : ''}
+          `}>
+            {/* Line number */}
+            <span className="text-gray-500 w-12 text-right mr-4">
+              {index + 1}
+            </span>
+            
+            {/* Current line pointer */}
+            {index === currentLine && (
+              <span className="text-green-500 mr-2">→</span>
+            )}
+            
+            {/* Code line */}
+            <span className="text-green-400">{line}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+\end{lstlisting}
+
+\subsection{RegisterView Component}
+
+Displays register values with change highlighting:
+
+\begin{lstlisting}[language=TypeScript, caption=RegisterView Component]
+interface RegisterViewProps {
+  registers: Record<string, number>;
+  changedRegisters: Set<string>;
+}
+
+export function RegisterView({ registers, changedRegisters }: 
+    RegisterViewProps) {
+  return (
+    <div className="bg-gray-900 rounded-lg p-4">
+      <h3 className="text-green-500 font-bold mb-4">Registers</h3>
+      
+      <div className="grid grid-cols-2 gap-2">
+        {Object.entries(registers).map(([name, value]) => (
+          <div key={name} className={`
+            flex justify-between p-2 rounded
+            ${changedRegisters.has(name) ? 
+              'bg-yellow-900/30 border border-yellow-500' : 
+              'bg-gray-800'}
+          `}>
+            <span className="text-green-400 font-mono">{name}</span>
+            <span className="text-green-300 font-mono">
+              {value.toString(16).padStart(8, '0')}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+\end{lstlisting}
+
+\subsection{PipelineView Component}
+
+Visualizes pipeline execution with color-coded cells:
+
+\begin{lstlisting}[language=TypeScript, caption=PipelineView Component]
+interface PipelineViewProps {
+  state: PipelineState;
+}
+
+export function PipelineView({ state }: PipelineViewProps) {
+  const { grid, hazards, totalCycles } = state;
+  
+  return (
+    <div className="bg-gray-900 rounded-lg p-6">
+      <h2 className="text-green-500 text-xl font-bold mb-4">
+        Pipeline Visualization
+      </h2>
+      
+      {/* Pipeline Grid */}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="bg-gray-800">
+              <th className="border border-gray-700 p-2">Cycle</th>
+              {STAGE_ORDER.map(stage => (
+                <th key={stage} className="border border-gray-700 p-2">
+                  {STAGE_NAMES[stage]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {grid.map((cycle, cycleIdx) => (
+              <tr key={cycleIdx}>
+                <td className="border border-gray-700 p-2 text-center">
+                  {cycleIdx}
+                </td>
+                {cycle.map((entry, stageIdx) => (
+                  <td key={stageIdx} 
+                      className="border border-gray-700 p-2">
+                    {renderCell(entry)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      
+      {/* Hazard Summary */}
+      <div className="mt-6">
+        <h3 className="text-green-500 font-bold mb-2">
+          Hazards Detected: {hazards.length}
+        </h3>
+        {hazards.map((hazard, idx) => (
+          <div key={idx} className="text-yellow-400 text-sm">
+            Cycle {hazard.detectedAtCycle}: 
+            I{hazard.producerIndex} → I{hazard.consumerIndex} 
+            (Register: {hazard.register})
+          </div>
+        ))}
+      </div>
+      
+      {/* Performance Metrics */}
+      <div className="mt-6 grid grid-cols-3 gap-4">
+        <MetricCard 
+          label="Total Cycles" 
+          value={totalCycles} 
+        />
+        <MetricCard 
+          label="Instructions" 
+          value={state.instructions.length} 
+        />
+        <MetricCard 
+          label="CPI" 
+          value={(totalCycles / state.instructions.length).toFixed(2)} 
+        />
+      </div>
+    </div>
+  );
+}
+
+function renderCell(entry: PipelineEntry | null) {
+  if (!entry) {
+    return <span className="text-gray-600">-</span>;
+  }
+  
+  if (entry.isBubble) {
+    return (
+      <span className="bg-red-900/50 text-red-400 px-2 py-1 rounded">
+        NOP
+      </span>
+    );
+  }
+  
+  const bgColor = entry.isStalled ? 
+    'bg-yellow-900/50' : 'bg-green-900/50';
+  const textColor = entry.isStalled ? 
+    'text-yellow-400' : 'text-green-400';
+  
+  return (
+    <span className={`${bgColor} ${textColor} px-2 py-1 rounded`}>
+      I{entry.instructionIndex}
+    </span>
+  );
+}
+\end{lstlisting}
+
+\section{User Interactions}
+
+\subsection{Control Flow}
+
+\begin{enumerate}
+    \item \textbf{Load Example:} Select pre-defined program
+    \item \textbf{Edit Code:} Modify assembly in editor
+    \item \textbf{Load Program:} Parse and load into VM
+    \item \textbf{Step Execution:} Execute one instruction
+    \item \textbf{Run Program:} Execute until completion
+    \item \textbf{Run Pipeline:} Simulate pipeline execution
+    \item \textbf{Reset:} Clear state and reload
+\end{enumerate}
+
+\subsection{Example Programs}
+
+Pre-loaded examples for demonstration:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{8cm}|}
+\hline
+\textbf{Example} & \textbf{Description} \\
+\hline
+Addition & Simple addition with initial registers \\
+Fibonacci & Fibonacci sequence with RAW hazards \\
+Factorial & Recursive factorial (if supported) \\
+Loop & Simple counting loop \\
+Polynomial & Polynomial evaluation \\
+\hline
+\end{tabular}
+\caption{Pre-loaded Examples}
+\end{table}
+
+\section{Real-Time Visualization}
+
+\subsection{Pipeline Animation}
+
+The simulator updates the pipeline grid in real-time as execution proceeds:
+
+\begin{enumerate}
+    \item User clicks "Run Pipeline"
+    \item Simulator executes cycle-by-cycle
+    \item Grid updates with new row per cycle
+    \item Cells colored based on state
+    \item Hazards highlighted in summary
+    \item Metrics updated continuously
+\end{enumerate}
+
+\subsection{Visual Indicators}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Indicator} & \textbf{Appearance} & \textbf{Meaning} \\
+\hline
+Green cell & I0, I1, etc. & Normal instruction execution \\
+Yellow cell & I0*, I1* & Stalled due to data-lock \\
+Red cell & NOP & Pipeline bubble \\
+Gray cell & - & Empty stage \\
+Arrow (→) & In code editor & Current executing line \\
+Yellow border & Register view & Register changed this cycle \\
+\hline
+\end{tabular}
+\caption{Visual Indicators}
+\end{table}
+
+\section{Performance Metrics Display}
+
+\subsection{Metrics Cards}
+
+Key metrics displayed prominently:
+
+\begin{itemize}
+    \item \textbf{Total Cycles:} Complete execution time
+    \item \textbf{Instructions:} Number of instructions executed
+    \item \textbf{CPI:} Cycles per instruction (efficiency)
+    \item \textbf{Hazards:} Number of RAW hazards detected
+    \item \textbf{Bubbles:} Number of pipeline bubbles inserted
+    \item \textbf{Utilization:} Pipeline efficiency percentage
+\end{itemize}
+
+\subsection{Hazard Summary}
+
+Detailed list of all detected hazards:
+
+\begin{verbatim}
+Hazards Detected: 2
+
+Cycle 2: I0 → I1 (Register: R0)
+  - Producer: add r0, r1, r2
+  - Consumer: add r3, r0, r4
+  - Stall duration: 3 cycles
+
+Cycle 6: I1 → I2 (Register: R3)
+  - Producer: add r3, r0, r4
+  - Consumer: add r5, r3, r6
+  - Stall duration: 3 cycles
+\end{verbatim}
+
+\section{Responsive Design}
+
+\subsection{Desktop Layout}
+
+\begin{itemize}
+    \item Three-column layout
+    \item Code editor: 600px height
+    \item Register view: Right sidebar
+    \item Pipeline view: Full width below
+\end{itemize}
+
+\subsection{Tablet Layout}
+
+\begin{itemize}
+    \item Two-column layout
+    \item Code and registers stacked
+    \item Pipeline view full width
+\end{itemize}
+
+\subsection{Mobile Considerations}
+
+While primarily designed for desktop/tablet, the UI adapts:
+\begin{itemize}
+    \item Single column layout
+    \item Scrollable pipeline grid
+    \item Collapsible sections
+\end{itemize}
+
+\section{Accessibility Features}
+
+\subsection{Visual Accessibility}
+
+\begin{itemize}
+    \item High contrast colors (green on black)
+    \item Clear typography (monospace for code)
+    \item Sufficient font sizes
+    \item Color + text indicators (not color alone)
+\end{itemize}
+
+\subsection{Keyboard Navigation}
+
+\begin{itemize}
+    \item Tab navigation through controls
+    \item Keyboard shortcuts for common actions
+    \item Focus indicators
+\end{itemize}
+
+\section{Development Workflow}
+
+\subsection{Build and Deploy}
+
+\begin{lstlisting}[language=bash, caption=Development Commands]
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+
+# Build for production
+npm run build
+
+# Preview production build
+npm run preview
+\end{lstlisting}
+
+\subsection{Project Structure}
+
+\begin{verbatim}
+simplerisc-simulator/
+├── src/
+│   ├── components/
+│   │   ├── CodeEditor.tsx
+│   │   ├── RegisterView.tsx
+│   │   └── PipelineView.tsx
+│   ├── core/
+│   │   ├── vm.ts              # Virtual machine
+│   │   ├── parser.ts          # Assembly parser
+│   │   └── pipeline.ts        # Pipeline simulator
+│   ├── types/
+│   │   ├── instruction.ts
+│   │   └── pipeline.ts
+│   ├── examples/
+│   │   └── index.ts           # Example programs
+│   ├── App.tsx                # Main application
+│   ├── index.css              # Tailwind styles
+│   └── main.tsx               # Entry point
+├── public/
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+└── tailwind.config.js
+\end{verbatim}
+
+\section{Testing and Validation}
+
+\subsection{Manual Testing}
+
+\begin{enumerate}
+    \item Load each example program
+    \item Verify assembly parsing
+    \item Check register initialization
+    \item Run step-by-step execution
+    \item Verify register updates
+    \item Run pipeline simulation
+    \item Check hazard detection
+    \item Validate CPI calculations
+\end{enumerate}
+
+\subsection{Browser Compatibility}
+
+Tested on:
+\begin{itemize}
+    \item Chrome/Edge (Chromium) - Primary target
+    \item Firefox - Full support
+    \item Safari - Compatible
+\end{itemize}
+
+\section{Summary}
+
+This chapter described the web-based simulator implementation, including UI design, component architecture, and visualization features. The simulator provides an intuitive, educational interface for understanding pipeline behavior and hazard detection. The next chapter presents experimental results and performance analysis.

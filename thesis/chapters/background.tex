@@ -1,0 +1,177 @@
+\chapter{Background and Related Work}
+
+\section{RISC Architecture Principles}
+
+RISC (Reduced Instruction Set Computer) architecture emerged in the 1980s as a response to the increasing complexity of CISC (Complex Instruction Set Computer) processors. The key principles of RISC design include:
+
+\begin{itemize}
+    \item \textbf{Simple Instructions:} Each instruction performs a single operation
+    \item \textbf{Load-Store Architecture:} Only load and store instructions access memory
+    \item \textbf{Fixed Instruction Length:} All instructions are the same size (typically 32 bits)
+    \item \textbf{Large Register File:} Many general-purpose registers to reduce memory access
+    \item \textbf{Pipelined Execution:} Instructions execute in multiple stages concurrently
+\end{itemize}
+
+\subsection{Popular RISC Architectures}
+
+\subsubsection{RISC-V}
+RISC-V is an open-source instruction set architecture (ISA) developed at UC Berkeley. It features:
+\begin{itemize}
+    \item 32 general-purpose registers (x0-x31)
+    \item Modular design with base ISA and extensions
+    \item 32-bit and 64-bit variants
+    \item Growing industry adoption
+\end{itemize}
+
+\subsubsection{MIPS}
+MIPS (Microprocessor without Interlocked Pipeline Stages) is a classic RISC architecture:
+\begin{itemize}
+    \item 32 general-purpose registers
+    \item Simple 3-operand instruction format
+    \item Widely used in education
+    \item 5-stage pipeline design
+\end{itemize}
+
+\subsubsection{ARM}
+ARM processors dominate mobile and embedded markets:
+\begin{itemize}
+    \item 16 registers in Thumb mode, 32 in ARM mode
+    \item Variable instruction length
+    \item Extensive use in smartphones and tablets
+    \item Complex pipeline (3-13 stages depending on variant)
+\end{itemize}
+
+\section{LLVM Compiler Infrastructure}
+
+LLVM (Low Level Virtual Machine) is a modern compiler infrastructure designed for compile-time, link-time, and run-time optimization of programs. Key features include:
+
+\subsection{LLVM Architecture}
+
+\begin{itemize}
+    \item \textbf{Frontend:} Language-specific parsers (Clang for C/C++)
+    \item \textbf{LLVM IR:} Intermediate representation (SSA form)
+    \item \textbf{Optimizer:} Target-independent optimizations
+    \item \textbf{Backend:} Target-specific code generation
+\end{itemize}
+
+\subsection{LLVM Backend Components}
+
+A complete LLVM backend consists of:
+
+\begin{enumerate}
+    \item \textbf{Target Description:} TableGen files defining instructions, registers, and calling conventions
+    \item \textbf{Instruction Selection:} DAG-to-DAG pattern matching
+    \item \textbf{Register Allocation:} Assigning virtual registers to physical registers
+    \item \textbf{Instruction Scheduling:} Ordering instructions for optimal performance
+    \item \textbf{Code Emission:} Generating assembly or object code
+\end{enumerate}
+
+\section{Pipeline Concepts}
+
+\subsection{5-Stage Pipeline}
+
+A classic RISC pipeline consists of five stages:
+
+\begin{enumerate}
+    \item \textbf{IF (Instruction Fetch):} Fetch instruction from memory
+    \item \textbf{ID (Instruction Decode):} Decode instruction and read registers
+    \item \textbf{EX (Execute):} Perform ALU operation
+    \item \textbf{MEM (Memory Access):} Access data memory for loads/stores
+    \item \textbf{WB (Write Back):} Write result to register file
+\end{enumerate}
+
+\subsection{Pipeline Hazards}
+
+Three types of hazards can occur in pipelined processors:
+
+\subsubsection{Structural Hazards}
+Occur when hardware resources are insufficient to support all concurrent operations. Example: single memory port for both instruction fetch and data access.
+
+\subsubsection{Data Hazards}
+Occur when instructions depend on results of previous instructions:
+
+\begin{itemize}
+    \item \textbf{RAW (Read-After-Write):} Instruction reads a register before previous instruction writes it
+    \item \textbf{WAR (Write-After-Read):} Instruction writes a register before previous instruction reads it (not possible in simple 5-stage pipeline)
+    \item \textbf{WAW (Write-After-Write):} Two instructions write to same register (not possible in simple 5-stage pipeline)
+\end{itemize}
+
+\subsubsection{Control Hazards}
+Occur due to branch instructions changing program flow. Require branch prediction or pipeline flushing.
+
+\subsection{Hazard Resolution Techniques}
+
+\subsubsection{Pipeline Stalling}
+Freeze earlier pipeline stages until hazard is resolved. Simple but reduces performance.
+
+\subsubsection{Data Forwarding}
+Bypass results directly from later stages to earlier stages without waiting for write-back. Improves performance but adds hardware complexity.
+
+\subsubsection{Compiler Scheduling}
+Reorder instructions at compile time to avoid hazards. Requires sophisticated compiler analysis.
+
+\section{Data-Lock Mechanism}
+
+The data-lock condition states: \textit{"An instruction cannot leave the OF (Operand Fetch/Decode) stage unless it has received the correct data from the register file."}
+
+This mechanism ensures data correctness by:
+\begin{enumerate}
+    \item Detecting when an instruction in ID stage needs a register being written by an earlier instruction
+    \item Stalling both IF and ID stages
+    \item Inserting a bubble (NOP) in the EX stage
+    \item Allowing MEM and WB stages to continue normally
+    \item Resuming when the producer instruction reaches WB stage
+\end{enumerate}
+
+\section{Related Work}
+
+\subsection{Educational Simulators}
+
+\subsubsection{MARS (MIPS Assembler and Runtime Simulator)}
+\begin{itemize}
+    \item Java-based MIPS simulator
+    \item Provides basic pipeline visualization
+    \item Limited to MIPS architecture
+    \item Desktop application requiring Java installation
+\end{itemize}
+
+\subsubsection{RARS (RISC-V Assembler and Runtime Simulator)}
+\begin{itemize}
+    \item Fork of MARS for RISC-V
+    \item Similar features to MARS
+    \item Desktop-based
+    \item No compiler integration
+\end{itemize}
+
+\subsubsection{QtSpim}
+\begin{itemize}
+    \item Qt-based MIPS simulator
+    \item Good debugging features
+    \item Limited pipeline visualization
+    \item Requires Qt framework
+\end{itemize}
+
+\subsection{Compiler Backends}
+
+Several educational LLVM backends exist:
+\begin{itemize}
+    \item \textbf{Cpu0:} Tutorial backend for educational purposes
+    \item \textbf{RISC-V Backend:} Production-quality backend in LLVM
+    \item \textbf{MIPS Backend:} Mature backend with full feature support
+\end{itemize}
+
+\subsection{Gaps in Existing Work}
+
+Our work differs from existing tools by:
+\begin{enumerate}
+    \item Providing a complete toolchain (compiler + simulator) for SimpleRisc
+    \item Web-based deployment requiring no installation
+    \item Real-time visual pipeline feedback with color coding
+    \item Integration of compiler and simulator in educational workflow
+    \item Focus on data-lock mechanism for hazard resolution
+    \item Modern UI/UX design for improved learning experience
+\end{enumerate}
+
+\section{Summary}
+
+This chapter provided background on RISC architectures, LLVM compiler infrastructure, pipeline concepts, and related educational tools. The next chapter describes the SimpleRisc architecture in detail.

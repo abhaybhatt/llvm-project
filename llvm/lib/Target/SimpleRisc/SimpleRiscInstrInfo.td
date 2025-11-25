@@ -240,8 +240,20 @@ let isBranch = 1, isTerminator = 1 in {
     def BEQ : SimpleRisc_1Addr<OPC_BEQ.Value, (outs), (ins brtarget:$offset),
                                "beq", "$offset", []>;
     
+    def BNE : SimpleRisc_1Addr<OPC_BNE.Value, (outs), (ins brtarget:$offset),
+                               "bne", "$offset", []>;
+    
     def BGT : SimpleRisc_1Addr<OPC_BGT.Value, (outs), (ins brtarget:$offset),
                                "bgt", "$offset", []>;
+    
+    def BLT : SimpleRisc_1Addr<OPC_BLT.Value, (outs), (ins brtarget:$offset),
+                               "blt", "$offset", []>;
+    
+    def BGE : SimpleRisc_1Addr<OPC_BGE.Value, (outs), (ins brtarget:$offset),
+                               "bge", "$offset", []>;
+    
+    def BLE : SimpleRisc_1Addr<OPC_BLE.Value, (outs), (ins brtarget:$offset),
+                               "ble", "$offset", []>;
   }
   
   // Unconditional branch

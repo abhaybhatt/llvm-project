@@ -1,0 +1,315 @@
+\chapter{SimpleRisc Architecture}
+
+\section{Overview}
+
+SimpleRisc is a 32-bit RISC architecture designed for educational purposes. It embodies classic RISC principles while maintaining simplicity for teaching computer architecture concepts.
+
+\subsection{Key Features}
+
+\begin{itemize}
+    \item \textbf{Word Size:} 32 bits
+    \item \textbf{Registers:} 16 general-purpose registers (R0-R15)
+    \item \textbf{Instruction Length:} Fixed 32-bit instructions
+    \item \textbf{Memory:} Byte-addressable, word-aligned access
+    \item \textbf{Pipeline:} 5-stage pipeline (IF, ID, EX, MEM, WB)
+    \item \textbf{Addressing:} Load-store architecture
+\end{itemize}
+
+\section{Register File}
+
+\subsection{General Purpose Registers}
+
+SimpleRisc provides 16 general-purpose registers:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|c|l|p{8cm}|}
+\hline
+\textbf{Register} & \textbf{Name} & \textbf{Usage} \\
+\hline
+R0 & r0 & Return value / First operand \\
+R1 & r1 & First argument / Second operand \\
+R2 & r2 & Second argument / Third operand \\
+R3-R13 & r3-r13 & General purpose / Temporary values \\
+R14 & r14 & Stack pointer (SP) \\
+R15 & r15 & Return address (RA) \\
+\hline
+\end{tabular}
+\caption{SimpleRisc Register File}
+\label{tab:registers}
+\end{table}
+
+\subsection{Special Purpose Registers}
+
+\begin{itemize}
+    \item \textbf{FLAGS:} Condition flags register (E, GT for equality and greater-than)
+    \item \textbf{PC:} Program counter (implicit, not directly accessible)
+\end{itemize}
+
+\section{Instruction Set}
+
+\subsection{Instruction Formats}
+
+SimpleRisc uses three instruction formats:
+
+\subsubsection{Register Format (R-Type)}
+\begin{verbatim}
+[31:27] opcode | [26:23] rd | [22:19] rs1 | [18:15] rs2 | [14:0] unused
+\end{verbatim}
+
+Used for: ADD, SUB, MUL, DIV, AND, OR, NOT, LSL, LSR, ASR, CMP, MOV
+
+\subsubsection{Immediate Format (I-Type)}
+\begin{verbatim}
+[31:27] opcode | [26:23] rd | [22:19] rs1 | [18:3] imm16 | [2:0] unused
+\end{verbatim}
+
+Used for: ADDi, SUBi, MULi, ANDi, ORi, LSLi, LSRi, ASRi, CMPi, MOVi, LD, ST
+
+\subsubsection{Branch Format (B-Type)}
+\begin{verbatim}
+[31:27] opcode | [26:0] offset27
+\end{verbatim}
+
+Used for: BEQ, BNE, BGT, BLT, BGE, BLE, B, CALL
+
+\subsection{Instruction Categories}
+
+\subsubsection{Arithmetic Instructions}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Instruction} & \textbf{Format} & \textbf{Operation} \\
+\hline
+ADD rd, rs1, rs2 & R-Type & rd = rs1 + rs2 \\
+ADDi rd, rs1, imm & I-Type & rd = rs1 + imm \\
+SUB rd, rs1, rs2 & R-Type & rd = rs1 - rs2 \\
+SUBi rd, rs1, imm & I-Type & rd = rs1 - imm \\
+MUL rd, rs1, rs2 & R-Type & rd = rs1 * rs2 \\
+MULi rd, rs1, imm & I-Type & rd = rs1 * imm \\
+DIV rd, rs1, rs2 & R-Type & rd = rs1 / rs2 \\
+\hline
+\end{tabular}
+\caption{Arithmetic Instructions}
+\end{table}
+
+\subsubsection{Logical Instructions}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Instruction} & \textbf{Format} & \textbf{Operation} \\
+\hline
+AND rd, rs1, rs2 & R-Type & rd = rs1 \& rs2 \\
+ANDi rd, rs1, imm & I-Type & rd = rs1 \& imm \\
+OR rd, rs1, rs2 & R-Type & rd = rs1 | rs2 \\
+ORi rd, rs1, imm & I-Type & rd = rs1 | imm \\
+NOT rd, rs1 & R-Type & rd = \textasciitilde rs1 \\
+\hline
+\end{tabular}
+\caption{Logical Instructions}
+\end{table}
+
+\subsubsection{Shift Instructions}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Instruction} & \textbf{Format} & \textbf{Operation} \\
+\hline
+LSL rd, rs1, rs2 & R-Type & rd = rs1 << rs2 (logical) \\
+LSLi rd, rs1, imm & I-Type & rd = rs1 << imm \\
+LSR rd, rs1, rs2 & R-Type & rd = rs1 >> rs2 (logical) \\
+LSRi rd, rs1, imm & I-Type & rd = rs1 >> imm \\
+ASR rd, rs1, rs2 & R-Type & rd = rs1 >> rs2 (arithmetic) \\
+ASRi rd, rs1, imm & I-Type & rd = rs1 >> imm \\
+\hline
+\end{tabular}
+\caption{Shift Instructions}
+\end{table}
+
+\subsubsection{Memory Instructions}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Instruction} & \textbf{Format} & \textbf{Operation} \\
+\hline
+LD rd, [rs1, imm] & I-Type & rd = Memory[rs1 + imm] \\
+ST rd, [rs1, imm] & I-Type & Memory[rs1 + imm] = rd \\
+\hline
+\end{tabular}
+\caption{Memory Instructions}
+\end{table}
+
+\subsubsection{Control Flow Instructions}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Instruction} & \textbf{Format} & \textbf{Operation} \\
+\hline
+CMP rs1, rs2 & R-Type & Set FLAGS based on rs1 - rs2 \\
+CMPi rs1, imm & I-Type & Set FLAGS based on rs1 - imm \\
+BEQ offset & B-Type & Branch if equal (E flag set) \\
+BNE offset & B-Type & Branch if not equal (E flag clear) \\
+BGT offset & B-Type & Branch if greater (GT flag set) \\
+BLT offset & B-Type & Branch if less than \\
+BGE offset & B-Type & Branch if greater or equal \\
+BLE offset & B-Type & Branch if less or equal \\
+B offset & B-Type & Unconditional branch \\
+CALL offset & B-Type & Function call \\
+RET & Special & Return from function \\
+\hline
+\end{tabular}
+\caption{Control Flow Instructions}
+\end{table}
+
+\subsubsection{Special Instructions}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Instruction} & \textbf{Format} & \textbf{Operation} \\
+\hline
+MOV rd, rs1 & R-Type & rd = rs1 \\
+MOVi rd, imm & I-Type & rd = imm \\
+NOP & Special & No operation \\
+\hline
+\end{tabular}
+\caption{Special Instructions}
+\end{table}
+
+\section{Pipeline Organization}
+
+\subsection{Pipeline Stages}
+
+\begin{enumerate}
+    \item \textbf{IF (Instruction Fetch):}
+    \begin{itemize}
+        \item Fetch instruction from instruction memory
+        \item Update program counter (PC = PC + 4)
+        \item Pass instruction to ID stage
+    \end{itemize}
+    
+    \item \textbf{ID (Instruction Decode / Operand Fetch):}
+    \begin{itemize}
+        \item Decode instruction opcode
+        \item Read source registers from register file
+        \item Generate control signals
+        \item Check for data hazards
+    \end{itemize}
+    
+    \item \textbf{EX (Execute):}
+    \begin{itemize}
+        \item Perform ALU operation
+        \item Calculate memory address for load/store
+        \item Evaluate branch condition
+    \end{itemize}
+    
+    \item \textbf{MEM (Memory Access):}
+    \begin{itemize}
+        \item Access data memory for load/store
+        \item Pass through ALU result for other instructions
+    \end{itemize}
+    
+    \item \textbf{WB (Write Back):}
+    \begin{itemize}
+        \item Write result to destination register
+        \item Update register file
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Pipeline Diagram}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.8]
+    % Draw pipeline stages
+    \foreach \x/\name in {0/IF, 2/ID, 4/EX, 6/MEM, 8/WB} {
+        \draw (\x,0) rectangle ++(1.5,1);
+        \node at (\x+0.75,0.5) {\name};
+    }
+    
+    % Draw connections
+    \foreach \x in {1.5, 3.5, 5.5, 7.5} {
+        \draw[->, thick] (\x,0.5) -- ++(0.5,0);
+    }
+    
+    % Labels
+    \node[below] at (0.75,-0.3) {Fetch};
+    \node[below] at (2.75,-0.3) {Decode};
+    \node[below] at (4.75,-0.3) {Execute};
+    \node[below] at (6.75,-0.3) {Memory};
+    \node[below] at (8.75,-0.3) {Write};
+\end{tikzpicture}
+\caption{SimpleRisc 5-Stage Pipeline}
+\end{figure}
+
+\section{Memory Organization}
+
+\subsection{Address Space}
+
+\begin{itemize}
+    \item \textbf{Total Address Space:} 32-bit addressing (4 GB)
+    \item \textbf{Word Size:} 32 bits (4 bytes)
+    \item \textbf{Alignment:} Word-aligned access required
+    \item \textbf{Byte Ordering:} Little-endian
+\end{itemize}
+
+\subsection{Memory Segments}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Segment} & \textbf{Range} & \textbf{Purpose} \\
+\hline
+Text & 0x00000000 - 0x0FFFFFFF & Program instructions \\
+Data & 0x10000000 - 0x1FFFFFFF & Global/static data \\
+Heap & 0x20000000 - 0x7FFFFFFF & Dynamic allocation \\
+Stack & 0x80000000 - 0xFFFFFFFF & Function calls, local variables \\
+\hline
+\end{tabular}
+\caption{Memory Segments}
+\end{table}
+
+\section{Calling Convention}
+
+\subsection{Function Call Protocol}
+
+\begin{enumerate}
+    \item \textbf{Arguments:} First two arguments in R1, R2; rest on stack
+    \item \textbf{Return Value:} R0
+    \item \textbf{Return Address:} R15 (saved by CALL instruction)
+    \item \textbf{Stack Pointer:} R14 (grows downward)
+    \item \textbf{Callee-Saved:} R3-R13 (must be preserved)
+    \item \textbf{Caller-Saved:} R0-R2 (may be modified)
+\end{enumerate}
+
+\subsection{Stack Frame Layout}
+
+\begin{verbatim}
+High Address
++------------------+
+| Arguments (>2)   |
++------------------+
+| Return Address   |
++------------------+
+| Saved Registers  |
++------------------+
+| Local Variables  |
++------------------+ <- Stack Pointer (R14)
+Low Address
+\end{verbatim}
+
+\section{Summary}
+
+This chapter described the SimpleRisc architecture, including its register file, instruction set, pipeline organization, and calling convention. The next chapter details the LLVM backend implementation for this architecture.

@@ -45,10 +45,14 @@ def OPC_ST   : SimpleRiscOpcode<0b01111>;
 
 // Branch and Control Flow
 def OPC_BEQ  : SimpleRiscOpcode<0b10000>;
-def OPC_BGT  : SimpleRiscOpcode<0b10001>;
-def OPC_B    : SimpleRiscOpcode<0b10010>;
-def OPC_CALL : SimpleRiscOpcode<0b10011>;
-def OPC_RET  : SimpleRiscOpcode<0b10100>;
+def OPC_BNE  : SimpleRiscOpcode<0b10001>;
+def OPC_BGT  : SimpleRiscOpcode<0b10010>;
+def OPC_BLT  : SimpleRiscOpcode<0b10011>;
+def OPC_BGE  : SimpleRiscOpcode<0b10100>;
+def OPC_BLE  : SimpleRiscOpcode<0b10101>;
+def OPC_B    : SimpleRiscOpcode<0b10110>;
+def OPC_CALL : SimpleRiscOpcode<0b10111>;
+def OPC_RET  : SimpleRiscOpcode<0b11000>;
 
 //===----------------------------------------------------------------------===//
 // Base Instruction Class

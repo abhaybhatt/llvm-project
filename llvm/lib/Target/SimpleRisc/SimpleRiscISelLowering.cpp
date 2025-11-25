@@ -15,6 +15,7 @@
 #include "SimpleRiscSubtarget.h"
 #include "SimpleRiscTargetMachine.h"
 #include "llvm/CodeGen/CallingConvLower.h"
+#include "llvm/Support/raw_ostream.h"
 #include "llvm/CodeGen/MachineFrameInfo.h"
 #include "llvm/CodeGen/MachineFunction.h"
 #include "llvm/CodeGen/MachineInstrBuilder.h"
@@ -49,8 +50,8 @@ SimpleRiscTargetLowering::SimpleRiscTargetLowering(const TargetMachine &TM,
   // Set operations that need custom lowering
   setOperationAction(ISD::BR_CC, MVT::i32, Custom);
   setOperationAction(ISD::BRCOND, MVT::Other, Custom);
-  setOperationAction(ISD::SETCC, MVT::i32, Expand);  // Let LLVM expand to branches
-  setOperationAction(ISD::SELECT, MVT::i32, Expand);  // Let LLVM expand to branches
+  setOperationAction(ISD::SETCC, MVT::i32, Expand);  // Expand to branches
+  setOperationAction(ISD::SELECT, MVT::i32, Custom);  // Custom lowering to branches
   setOperationAction(ISD::GlobalAddress, MVT::i32, Custom);
   setOperationAction(ISD::ExternalSymbol, MVT::i32, Custom);
 
@@ -62,6 +63,17 @@ SimpleRiscTargetLowering::SimpleRiscTargetLowering(const TargetMachine &TM,
   setOperationAction(ISD::SIGN_EXTEND_INREG, MVT::i1, Expand);
   setOperationAction(ISD::SIGN_EXTEND_INREG, MVT::i8, Expand);
   setOperationAction(ISD::SIGN_EXTEND_INREG, MVT::i16, Expand);
+  
+  // Operations needed for branch/select expansion
+  setOperationAction(ISD::TRUNCATE, MVT::i1, Expand);
+  setOperationAction(ISD::ZERO_EXTEND, MVT::i32, Legal);
+  setOperationAction(ISD::SIGN_EXTEND, MVT::i32, Legal);
+  setOperationAction(ISD::ANY_EXTEND, MVT::i32, Legal);
+  
+  // Make i1 operations legal/expand
+  setOperationAction(ISD::AND, MVT::i1, Promote);
+  setOperationAction(ISD::OR, MVT::i1, Promote);
+  setOperationAction(ISD::XOR, MVT::i1, Promote);
 
   // Set stack pointer register
   setStackPointerRegisterToSaveRestore(SimpleRisc::R14);
@@ -91,11 +103,16 @@ const char *SimpleRiscTargetLowering::getTargetNodeName(unsigned Opcode) const {
 SDValue SimpleRiscTargetLowering::LowerOperation(SDValue Op,
                                                  SelectionDAG &DAG) const {
   switch (Op.getOpcode()) {
-  default:
-    errs() << "Unimplemented operation: " << Op.getNode()->getOperationName(&DAG) << "\n";
-    report_fatal_error("unimplemented operand");
+  default: {
+    std::string Msg = "Unimplemented operation: ";
+    Msg += Op.getNode()->getOperationName(&DAG);
+    report_fatal_error(StringRef(Msg));
+    break;
+  }
   case ISD::BRCOND:
     return LowerBRCOND(Op, DAG);
+  case ISD::SELECT:
+    return LowerSELECT(Op, DAG);
   case ISD::GlobalAddress:
     return LowerGlobalAddress(Op, DAG);
   case ISD::ExternalSymbol:
@@ -169,9 +186,10 @@ SDValue SimpleRiscTargetLowering::LowerSETCC(SDValue Op,
 //===----------------------------------------------------------------------===//
 SDValue SimpleRiscTargetLowering::LowerSELECT(SDValue Op,
                                               SelectionDAG &DAG) const {
-  // SELECT will be expanded to branches by default
-  // We can implement a more efficient version later
-  return SDValue();  // Let it expand
+  // SELECT gets expanded to branches
+  // Return SDValue() to let LLVM's default expansion handle it
+  // This will create: if (cond) return trueVal; else return falseVal;
+  return SDValue();  // Let LLVM expand to branches
 }
 
 //===----------------------------------------------------------------------===//

@@ -1,0 +1,425 @@
+\chapter{LLVM Backend Implementation}
+
+\section{Overview}
+
+This chapter describes the implementation of the LLVM compiler backend for SimpleRisc. The backend translates LLVM IR (Intermediate Representation) into SimpleRisc assembly code through several stages: instruction selection, register allocation, and code emission.
+
+\section{Backend Architecture}
+
+\subsection{Component Organization}
+
+The SimpleRisc backend consists of the following components:
+
+\begin{itemize}
+    \item \textbf{Target Description Files (.td):} TableGen files defining instructions, registers, and patterns
+    \item \textbf{Instruction Selection:} DAG-to-DAG pattern matching (SimpleRiscISelDAGToDAG.cpp)
+    \item \textbf{Instruction Lowering:} ISD node to target-specific node conversion (SimpleRiscISelLowering.cpp)
+    \item \textbf{Register Information:} Register classes and allocation (SimpleRiscRegisterInfo.cpp)
+    \item \textbf{Frame Lowering:} Stack frame management (SimpleRiscFrameLowering.cpp)
+    \item \textbf{Instruction Information:} Instruction properties (SimpleRiscInstrInfo.cpp)
+    \item \textbf{Target Machine:} Backend entry point (SimpleRiscTargetMachine.cpp)
+\end{itemize}
+
+\section{Target Description}
+
+\subsection{Register Definition}
+
+Registers are defined in \texttt{SimpleRiscRegisterInfo.td}:
+
+\begin{lstlisting}[language=C++, caption=Register Definition]
+class SimpleRiscReg<bits<4> Enc, string n> : Register<n> {
+  let HWEncoding{3-0} = Enc;
+  let Namespace = "SimpleRisc";
+}
+
+// General Purpose Registers
+def R0  : SimpleRiscReg<0,  "r0">;
+def R1  : SimpleRiscReg<1,  "r1">;
+def R2  : SimpleRiscReg<2,  "r2">;
+// ... R3-R13 ...
+def R14 : SimpleRiscReg<14, "r14">; // Stack Pointer
+def R15 : SimpleRiscReg<15, "r15">; // Return Address
+
+// Register Class
+def GPR : RegisterClass<"SimpleRisc", [i32], 32,
+    (add R0, R1, R2, R3, R4, R5, R6, R7,
+         R8, R9, R10, R11, R12, R13, R14, R15)>;
+\end{lstlisting}
+
+\subsection{Instruction Format Definition}
+
+Instruction formats are defined in \texttt{SimpleRiscInstFormats.td}:
+
+\begin{lstlisting}[language=C++, caption=Instruction Format]
+// Base instruction class
+class SimpleRiscInst<dag outs, dag ins, string asmstr,
+                     list<dag> pattern>
+    : Instruction {
+  let Namespace = "SimpleRisc";
+  let Size = 4;
+  dag OutOperandList = outs;
+  dag InOperandList = ins;
+  let AsmString = asmstr;
+  let Pattern = pattern;
+}
+
+// Register format (R-Type)
+class SimpleRisc_Reg<bits<5> opcode, dag outs, dag ins,
+                     string asmstr, string ops,
+                     list<dag> pattern>
+    : SimpleRiscInst<outs, ins, !strconcat(asmstr, "\t", ops),
+                     pattern> {
+  bits<4> rd;
+  bits<4> rs1;
+  bits<4> rs2;
+  
+  let Inst{31-27} = opcode;
+  let Inst{26-23} = rd;
+  let Inst{22-19} = rs1;
+  let Inst{18-15} = rs2;
+  let Inst{14-0}  = 0;
+}
+\end{lstlisting}
+
+\subsection{Instruction Definition}
+
+Instructions are defined with patterns in \texttt{SimpleRiscInstrInfo.td}:
+
+\begin{lstlisting}[language=C++, caption=Instruction Definition with Patterns]
+// ADD instruction
+def ADD : SimpleRisc_Reg<OPC_ADD.Value,
+                         (outs GPR:$rd),
+                         (ins GPR:$rs1, GPR:$rs2),
+                         "add", "$rd, $rs1, $rs2",
+                         [(set i32:$rd, (add i32:$rs1, i32:$rs2))]>;
+
+// ADDi instruction
+def ADDi : SimpleRisc_Imm<OPC_ADDi.Value,
+                          (outs GPR:$rd),
+                          (ins GPR:$rs1, simm16:$imm),
+                          "add", "$rd, $rs1, $imm",
+                          [(set i32:$rd, (add i32:$rs1, simm16:$imm))]>;
+
+// Load instruction
+def LD : SimpleRisc_Imm<OPC_LD.Value,
+                        (outs GPR:$rd),
+                        (ins GPR:$rs1, simm16:$imm),
+                        "ld", "$rd, [$rs1, $imm]",
+                        [(set i32:$rd,
+                              (load (add i32:$rs1, simm16:$imm)))]>;
+\end{lstlisting}
+
+\section{Instruction Selection}
+
+\subsection{DAG Pattern Matching}
+
+LLVM uses SelectionDAG for instruction selection. The process:
+
+\begin{enumerate}
+    \item LLVM IR is converted to SelectionDAG nodes
+    \item TableGen-generated patterns match DAG nodes to instructions
+    \item Custom selection handles complex cases
+\end{enumerate}
+
+\subsection{Custom Instruction Selection}
+
+Some operations require custom selection logic:
+
+\begin{lstlisting}[language=C++, caption=Custom Store Selection]
+case ISD::STORE: {
+  SDValue Chain = N->getOperand(0);
+  SDValue Val = N->getOperand(1);
+  SDValue Addr = N->getOperand(2);
+  
+  // Check if address is a FrameIndex
+  if (FrameIndexSDNode *FIN = dyn_cast<FrameIndexSDNode>(Addr)) {
+    // Store to stack slot
+    SDValue FI = CurDAG->getTargetFrameIndex(
+                     FIN->getIndex(), MVT::i32);
+    SDValue Ops[] = {Val,
+                     CurDAG->getRegister(SimpleRisc::R14, MVT::i32),
+                     FI, Chain};
+    SDNode *Store = CurDAG->getMachineNode(
+                        SimpleRisc::ST, DL, MVT::Other, Ops);
+    ReplaceNode(N, Store);
+    return;
+  }
+  
+  // Normal store
+  SDValue Ops[] = {Val, Addr,
+                   CurDAG->getTargetConstant(0, DL, MVT::i32),
+                   Chain};
+  SDNode *Store = CurDAG->getMachineNode(
+                      SimpleRisc::ST, DL, MVT::Other, Ops);
+  ReplaceNode(N, Store);
+  return;
+}
+\end{lstlisting}
+
+\section{Instruction Lowering}
+
+\subsection{Calling Convention}
+
+Function calls are lowered according to the calling convention:
+
+\begin{lstlisting}[language=C++, caption=Argument Lowering]
+SDValue SimpleRiscTargetLowering::LowerFormalArguments(
+    SDValue Chain, CallingConv::ID CallConv, bool IsVarArg,
+    const SmallVectorImpl<ISD::InputArg> &Ins,
+    const SDLoc &DL, SelectionDAG &DAG,
+    SmallVectorImpl<SDValue> &InVals) const {
+  
+  MachineFunction &MF = DAG.getMachineFunction();
+  MachineFrameInfo &MFI = MF.getFrameInfo();
+  
+  // Analyze arguments
+  SmallVector<CCValAssign, 16> ArgLocs;
+  CCState CCInfo(CallConv, IsVarArg, MF, ArgLocs,
+                 *DAG.getContext());
+  CCInfo.AnalyzeFormalArguments(Ins, CC_SimpleRisc);
+  
+  // Process each argument
+  for (unsigned i = 0, e = ArgLocs.size(); i != e; ++i) {
+    CCValAssign &VA = ArgLocs[i];
+    
+    if (VA.isRegLoc()) {
+      // Argument in register
+      EVT RegVT = VA.getLocVT();
+      const TargetRegisterClass *RC = getRegClassFor(RegVT);
+      Register VReg = MF.addLiveIn(VA.getLocReg(), RC);
+      SDValue ArgValue = DAG.getCopyFromReg(
+                             Chain, DL, VReg, RegVT);
+      InVals.push_back(ArgValue);
+    } else {
+      // Argument on stack
+      int FI = MFI.CreateFixedObject(4, VA.getLocMemOffset(), true);
+      SDValue FIPtr = DAG.getFrameIndex(FI, MVT::i32);
+      SDValue Load = DAG.getLoad(
+                         VA.getValVT(), DL, Chain, FIPtr,
+                         MachinePointerInfo::getFixedStack(MF, FI));
+      InVals.push_back(Load);
+    }
+  }
+  
+  return Chain;
+}
+\end{lstlisting}
+
+\section{Register Allocation}
+
+\subsection{Register Classes}
+
+SimpleRisc defines one register class for general-purpose registers:
+
+\begin{lstlisting}[language=C++, caption=Register Class]
+def GPR : RegisterClass<"SimpleRisc", [i32], 32,
+    (add R0, R1, R2, R3, R4, R5, R6, R7,
+         R8, R9, R10, R11, R12, R13, R14, R15)> {
+  let AltOrders = [(add R0, R1, R2, R3, R4, R5, R6, R7,
+                        R8, R9, R10, R11, R12, R13)];
+  let AltOrderSelect = [{
+    // Exclude R14 (SP) and R15 (RA) from normal allocation
+    return 1;
+  }];
+}
+\end{lstlisting}
+
+\subsection{Callee-Saved Registers}
+
+Registers that must be preserved across function calls:
+
+\begin{lstlisting}[language=C++, caption=Callee-Saved Registers]
+const MCPhysReg *
+SimpleRiscRegisterInfo::getCalleeSavedRegs(
+    const MachineFunction *MF) const {
+  static const MCPhysReg CalleeSavedRegs[] = {
+    SimpleRisc::R3, SimpleRisc::R4, SimpleRisc::R5,
+    SimpleRisc::R6, SimpleRisc::R7, SimpleRisc::R8,
+    SimpleRisc::R9, SimpleRisc::R10, SimpleRisc::R11,
+    SimpleRisc::R12, SimpleRisc::R13, SimpleRisc::R15,
+    0
+  };
+  return CalleeSavedRegs;
+}
+\end{lstlisting}
+
+\section{Frame Lowering}
+
+\subsection{Prologue Generation}
+
+Function prologue saves callee-saved registers and allocates stack space:
+
+\begin{lstlisting}[language=C++, caption=Prologue Emission]
+void SimpleRiscFrameLowering::emitPrologue(
+    MachineFunction &MF, MachineBasicBlock &MBB) const {
+  
+  MachineFrameInfo &MFI = MF.getFrameInfo();
+  const SimpleRiscInstrInfo *TII =
+      MF.getSubtarget<SimpleRiscSubtarget>().getInstrInfo();
+  
+  uint64_t StackSize = MFI.getStackSize();
+  
+  // Align stack size
+  StackSize = alignTo(StackSize, getStackAlign());
+  MFI.setStackSize(StackSize);
+  
+  // Save callee-saved registers
+  const std::vector<CalleeSavedInfo> &CSI =
+      MFI.getCalleeSavedInfo();
+  for (const CalleeSavedInfo &CS : CSI) {
+    Register Reg = CS.getReg();
+    int FI = CS.getFrameIdx();
+    int64_t Offset = MFI.getObjectOffset(FI);
+    
+    // ST Reg, [R14, Offset]
+    BuildMI(MBB, MBBI, DL, TII->get(SimpleRisc::ST))
+        .addReg(Reg, RegState::Kill)
+        .addReg(SimpleRisc::R14)
+        .addImm(Offset)
+        .setMIFlag(MachineInstr::FrameSetup);
+  }
+  
+  // Allocate stack: ADD R14, R14, -StackSize
+  if (StackSize != 0) {
+    BuildMI(MBB, MBBI, DL, TII->get(SimpleRisc::ADDi),
+            SimpleRisc::R14)
+        .addReg(SimpleRisc::R14)
+        .addImm(-StackSize)
+        .setMIFlag(MachineInstr::FrameSetup);
+  }
+}
+\end{lstlisting}
+
+\subsection{Frame Index Elimination}
+
+Convert frame indices to actual stack offsets:
+
+\begin{lstlisting}[language=C++, caption=Frame Index Elimination]
+bool SimpleRiscRegisterInfo::eliminateFrameIndex(
+    MachineBasicBlock::iterator II, int SPAdj,
+    unsigned FIOperandNum, RegScavenger *RS) const {
+  
+  MachineInstr &MI = *II;
+  MachineFunction &MF = *MI.getParent()->getParent();
+  const MachineFrameInfo &MFI = MF.getFrameInfo();
+  
+  int FrameIndex = MI.getOperand(FIOperandNum).getIndex();
+  int64_t Offset = MFI.getObjectOffset(FrameIndex);
+  uint64_t StackSize = MFI.getStackSize();
+  
+  // Calculate final offset
+  Offset += StackSize;
+  
+  // Replace FrameIndex with base register
+  Register BaseReg = getFrameRegister(MF); // R14
+  MI.getOperand(FIOperandNum).ChangeToRegister(BaseReg, false);
+  
+  // Update immediate offset
+  MI.getOperand(FIOperandNum + 1).setImm(Offset);
+  
+  return false;
+}
+\end{lstlisting}
+
+\section{Code Generation Pipeline}
+
+\subsection{Compilation Flow}
+
+\begin{enumerate}
+    \item \textbf{C Source} $\rightarrow$ Clang frontend
+    \item \textbf{LLVM IR} $\rightarrow$ Target-independent optimizations
+    \item \textbf{SelectionDAG} $\rightarrow$ Instruction selection
+    \item \textbf{Machine IR} $\rightarrow$ Register allocation
+    \item \textbf{Machine IR} $\rightarrow$ Prologue/epilogue insertion
+    \item \textbf{Machine IR} $\rightarrow$ Code emission
+    \item \textbf{Assembly} $\rightarrow$ Output
+\end{enumerate}
+
+\subsection{Example Compilation}
+
+\textbf{C Code:}
+\begin{lstlisting}[language=C, caption=Input C Code]
+int add(int a, int b) {
+    return a + b;
+}
+\end{lstlisting}
+
+\textbf{LLVM IR (-O1):}
+\begin{lstlisting}[caption=LLVM IR Output]
+define i32 @add(i32 %a, i32 %b) {
+  %sum = add nsw i32 %b, %a
+  ret i32 %sum
+}
+\end{lstlisting}
+
+\textbf{SimpleRisc Assembly:}
+\begin{lstlisting}[language=SimpleRisc, caption=Generated Assembly]
+add:
+    add r0, r1, r0
+    ret
+\end{lstlisting}
+
+\section{Optimization Support}
+
+\subsection{Supported Optimization Levels}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+\textbf{Level} & \textbf{Optimizations} \\
+\hline
+-O0 & No optimization (limited stack support) \\
+-O1 & Basic optimizations, constant folding, dead code elimination \\
+-O2 & Aggressive optimizations, loop unrolling, inlining \\
+-O3 & Maximum optimizations, vectorization attempts \\
+\hline
+\end{tabular}
+\caption{Optimization Levels}
+\end{table}
+
+\subsection{Optimization Impact}
+
+\textbf{Example: Constant Folding}
+
+\begin{lstlisting}[language=C]
+int compute() {
+    int a = 10;
+    int b = 20;
+    int c = a + b;
+    return c;
+}
+\end{lstlisting}
+
+\textbf{-O0 (would require stack):} Not fully supported
+
+\textbf{-O1 (optimized):}
+\begin{lstlisting}[language=SimpleRisc]
+compute:
+    mov r0, 30
+    ret
+\end{lstlisting}
+
+\section{Limitations and Workarounds}
+
+\subsection{Current Limitations}
+
+\begin{enumerate}
+    \item \textbf{Stack Operations:} Full stack frame support requires -O1 or higher
+    \item \textbf{Complex Addressing:} Limited addressing mode support
+    \item \textbf{Floating Point:} Not supported (integer-only architecture)
+    \item \textbf{SIMD:} No vector operations
+\end{enumerate}
+
+\subsection{Recommended Usage}
+
+For educational purposes and thesis demonstration:
+\begin{itemize}
+    \item Use \texttt{-O1} or higher optimization levels
+    \item Write simple C functions without complex stack usage
+    \item Focus on demonstrating compilation pipeline and optimization
+\end{itemize}
+
+\section{Summary}
+
+This chapter described the complete LLVM backend implementation for SimpleRisc, including target description, instruction selection, register allocation, and frame lowering. The next chapter discusses the pipeline simulator implementation.

@@ -1,0 +1,99 @@
+\chapter{Introduction}
+
+\section{Motivation}
+
+Modern computer architecture education faces a significant challenge: the gap between theoretical concepts and practical implementation. Students often struggle to understand how high-level programming languages are translated into machine code and how processors execute instructions through pipelined architectures. Traditional approaches rely on either simplified theoretical models or complex industrial processors, neither of which provides an ideal learning environment.
+
+The SimpleRisc architecture was designed to bridge this gap by providing a clean, understandable RISC processor suitable for educational purposes. However, the lack of a complete compiler toolchain and interactive visualization tools has limited its effectiveness as a teaching platform. This thesis addresses these limitations by implementing a full LLVM compiler backend and an interactive pipeline simulator.
+
+\section{Problem Statement}
+
+The primary challenges addressed in this work are:
+
+\begin{enumerate}
+    \item \textbf{Lack of Complete Toolchain:} SimpleRisc lacked a modern compiler backend, forcing students to write assembly code manually or use limited assemblers. This prevented the demonstration of real-world compilation processes.
+    
+    \item \textbf{Limited Pipeline Visualization:} Understanding pipeline behavior, especially hazard detection and resolution, requires visual feedback that traditional simulators do not provide effectively.
+    
+    \item \textbf{Educational Accessibility:} Existing tools often require complex setup procedures, making them difficult to deploy in educational environments.
+    
+    \item \textbf{Performance Analysis Gap:} Students need tools to measure and understand performance metrics like CPI, hazard frequency, and pipeline utilization.
+\end{enumerate}
+
+\section{Objectives}
+
+The main objectives of this thesis are:
+
+\begin{enumerate}
+    \item Design and implement a complete LLVM compiler backend for SimpleRisc architecture
+    \item Develop instruction selection patterns for all SimpleRisc instructions
+    \item Implement register allocation and code generation
+    \item Create an interactive web-based pipeline simulator
+    \item Implement RAW hazard detection with data-lock mechanism
+    \item Provide visual pipeline execution with real-time feedback
+    \item Conduct performance analysis and comparison with other RISC architectures
+    \item Validate the toolchain with comprehensive test programs
+\end{enumerate}
+
+\section{Scope}
+
+This thesis covers:
+
+\begin{itemize}
+    \item LLVM backend implementation for SimpleRisc (LLVM 22.0)
+    \item Support for arithmetic, logical, shift, memory, and control flow instructions
+    \item Register allocation using LLVM's register allocator
+    \item Code generation with optimization levels -O1, -O2, -O3
+    \item 5-stage pipeline simulation (IF, ID, EX, MEM, WB)
+    \item RAW hazard detection and data-lock implementation
+    \item Web-based simulator using React and TypeScript
+    \item Performance metrics and visualization
+    \item Comparative analysis with RISC-V and MIPS
+\end{itemize}
+
+\textbf{Limitations:}
+\begin{itemize}
+    \item Stack frame support limited (requires -O1 or higher)
+    \item Only RAW hazards handled (WAR and WAW not implemented)
+    \item No data forwarding mechanism
+    \item No branch prediction
+    \item Single-cycle memory operations assumed
+\end{itemize}
+
+\section{Thesis Organization}
+
+The remainder of this thesis is organized as follows:
+
+\begin{description}
+    \item[Chapter 2: Background] Provides background on RISC architectures, LLVM compiler infrastructure, pipeline concepts, and hazard detection mechanisms.
+    
+    \item[Chapter 3: Architecture] Describes the SimpleRisc architecture in detail, including instruction set, register file, and pipeline organization.
+    
+    \item[Chapter 4: Implementation] Details the LLVM backend implementation, including instruction selection, register allocation, and code generation.
+    
+    \item[Chapter 5: Pipeline Simulation] Explains the pipeline simulator design, hazard detection algorithms, and data-lock mechanism.
+    
+    \item[Chapter 6: Web Simulator] Describes the interactive web-based simulator implementation and user interface design.
+    
+    \item[Chapter 7: Results and Analysis] Presents experimental results, performance metrics, and comparative analysis with other architectures.
+    
+    \item[Chapter 8: Conclusion] Summarizes contributions, discusses limitations, and suggests future work.
+\end{description}
+
+\section{Contributions}
+
+The main contributions of this thesis are:
+
+\begin{enumerate}
+    \item \textbf{Complete LLVM Backend:} First complete LLVM compiler backend for SimpleRisc architecture, enabling C-to-assembly compilation.
+    
+    \item \textbf{Interactive Pipeline Visualization:} Novel web-based simulator providing real-time visual feedback of pipeline execution with color-coded states.
+    
+    \item \textbf{Data-Lock Implementation:} Educational implementation of data-lock hazard resolution mechanism with visual demonstration.
+    
+    \item \textbf{Performance Analysis Framework:} Comprehensive metrics and visualization tools for understanding pipeline performance.
+    
+    \item \textbf{Educational Platform:} Integrated toolchain suitable for teaching compiler design and computer architecture courses.
+    
+    \item \textbf{Open Source Contribution:} All code released as open source for educational and research purposes.
+\end{enumerate}

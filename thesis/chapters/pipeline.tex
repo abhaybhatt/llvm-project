@@ -1,0 +1,409 @@
+\chapter{Pipeline Simulation and Hazard Detection}
+
+\section{Overview}
+
+This chapter describes the implementation of the 5-stage pipeline simulator with RAW hazard detection and data-lock mechanism. The simulator provides cycle-accurate execution tracking and visualization support.
+
+\section{Pipeline Simulator Architecture}
+
+\subsection{Design Goals}
+
+\begin{itemize}
+    \item Cycle-accurate simulation of 5-stage pipeline
+    \item RAW hazard detection and tracking
+    \item Data-lock mechanism implementation
+    \item Support for visualization and metrics collection
+    \item Educational clarity over performance
+\end{itemize}
+
+\subsection{Core Components}
+
+\begin{enumerate}
+    \item \textbf{Pipeline State:} Tracks instructions in each stage
+    \item \textbf{Hazard Detector:} Identifies data dependencies
+    \item \textbf{Stall Controller:} Implements data-lock mechanism
+    \item \textbf{Execution Grid:} Records pipeline state per cycle
+    \item \textbf{Metrics Collector:} Gathers performance statistics
+\end{enumerate}
+
+\section{Data Structures}
+
+\subsection{Pipeline Entry}
+
+Each instruction in the pipeline is represented by:
+
+\begin{lstlisting}[language=TypeScript, caption=Pipeline Entry Structure]
+interface PipelineEntry {
+  instruction: Instruction;      // The instruction
+  instructionIndex: number;      // Index in program
+  stage: PipelineStage;          // Current stage
+  cycle: number;                 // Cycle number
+  isStalled: boolean;            // Stall indicator
+  isBubble: boolean;             // Bubble (NOP) indicator
+}
+
+type PipelineStage = 'IF' | 'ID' | 'EX' | 'MEM' | 'WB';
+\end{lstlisting}
+
+\subsection{RAW Hazard}
+
+Hazards are tracked with:
+
+\begin{lstlisting}[language=TypeScript, caption=RAW Hazard Structure]
+interface RAWHazard {
+  producerIndex: number;         // Instruction writing register
+  consumerIndex: number;         // Instruction reading register
+  register: string;              // Register name (e.g., "R0")
+  detectedAtCycle: number;       // When hazard was detected
+  resolved: boolean;             // Resolution status
+}
+\end{lstlisting}
+
+\subsection{Pipeline State}
+
+Complete pipeline state:
+
+\begin{lstlisting}[language=TypeScript, caption=Pipeline State]
+interface PipelineState {
+  grid: (PipelineEntry | null)[][];  // [cycle][stage]
+  hazards: RAWHazard[];              // All hazards
+  totalCycles: number;               // Execution cycles
+  instructions: Instruction[];       // Program instructions
+}
+\end{lstlisting}
+
+\section{Hazard Detection Algorithm}
+
+\subsection{RAW Hazard Detection}
+
+The algorithm checks if an instruction in ID stage needs a register being written by an earlier instruction:
+
+\begin{algorithm}[H]
+\caption{RAW Hazard Detection}
+\begin{algorithmic}
+\STATE \textbf{Input:} Instruction in ID stage, Active instructions
+\STATE \textbf{Output:} Boolean indicating hazard presence
+\STATE
+\FOR{each active instruction in pipeline}
+    \IF{active instruction writes to a register}
+        \IF{ID instruction reads that register}
+            \IF{active instruction not yet in WB stage}
+                \RETURN true (hazard detected)
+            \ENDIF
+        \ENDIF
+    \ENDIF
+\ENDFOR
+\RETURN false (no hazard)
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Implementation}
+
+\begin{lstlisting}[language=TypeScript, caption=Hazard Detection Implementation]
+private detectRAWHazard(
+    consumerInstr: Instruction,
+    consumerIndex: number
+): boolean {
+    // Get registers read by consumer
+    const regsRead = this.getRegistersRead(consumerInstr);
+    
+    // Check all active instructions
+    for (const [idx, entry] of this.activeInstructions) {
+        if (idx >= consumerIndex) continue;
+        
+        const regWritten = this.getRegisterWritten(entry.instruction);
+        if (!regWritten) continue;
+        
+        // Check if consumer reads what producer writes
+        if (regsRead.includes(regWritten)) {
+            // Hazard exists if producer not in WB yet
+            if (entry.stage !== 'WB') {
+                this.hazards.push({
+                    producerIndex: idx,
+                    consumerIndex: consumerIndex,
+                    register: regWritten,
+                    detectedAtCycle: this.currentCycle,
+                    resolved: false
+                });
+                return true;
+            }
+        }
+    }
+    
+    return false;
+}
+\end{lstlisting}
+
+\section{Data-Lock Mechanism}
+
+\subsection{Data-Lock Condition}
+
+\textbf{Rule:} An instruction cannot leave the OF (ID) stage unless it has received the correct data from the register file.
+
+\subsection{Stall Behavior}
+
+When a RAW hazard is detected in ID stage:
+
+\begin{enumerate}
+    \item \textbf{Stall IF and ID:} Both stages freeze with same instructions
+    \item \textbf{Insert Bubble in EX:} NOP inserted between ID and EX
+    \item \textbf{Continue MEM and WB:} Later stages proceed normally
+    \item \textbf{Wait for WB:} Stall until producer reaches WB stage
+    \item \textbf{Resume:} Once producer writes back, consumer proceeds
+\end{enumerate}
+
+\subsection{Stall Algorithm}
+
+\begin{algorithm}[H]
+\caption{Data-Lock Stall Control}
+\begin{algorithmic}
+\STATE \textbf{Input:} Current pipeline state
+\STATE \textbf{Output:} Updated pipeline state
+\STATE
+\STATE needsStall $\leftarrow$ false
+\IF{instruction in ID stage exists}
+    \IF{detectRAWHazard(ID instruction)}
+        \STATE needsStall $\leftarrow$ true
+    \ENDIF
+\ENDIF
+\STATE
+\IF{needsStall}
+    \STATE Keep IF instruction in IF (stall)
+    \STATE Keep ID instruction in ID (stall)
+    \STATE Insert BUBBLE in EX
+    \STATE Advance MEM normally
+    \STATE Advance WB normally
+\ELSE
+    \STATE Advance all stages normally
+    \STATE Fetch new instruction in IF
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Implementation}
+
+\begin{lstlisting}[language=TypeScript, caption=Pipeline Step with Data-Lock]
+private stepCycle(): void {
+    const newCycle: (PipelineEntry | null)[] = 
+        new Array(STAGE_ORDER.length).fill(null);
+    
+    // Check if ID stage needs to stall
+    const needsStall = this.shouldStallID();
+    
+    if (needsStall) {
+        // Data-lock: stall IF and ID
+        const ifEntry = this.getCurrentStageEntry('IF');
+        const idEntry = this.getCurrentStageEntry('ID');
+        
+        if (ifEntry) {
+            newCycle[0] = { ...ifEntry, isStalled: true };
+        }
+        if (idEntry) {
+            newCycle[1] = { ...idEntry, isStalled: true };
+        }
+        
+        // Insert bubble in EX
+        newCycle[2] = this.createBubble();
+        
+        // Advance MEM and WB normally
+        const memEntry = this.getCurrentStageEntry('MEM');
+        const wbEntry = this.getCurrentStageEntry('WB');
+        
+        if (memEntry && memEntry.stage === 'MEM') {
+            newCycle[4] = { ...memEntry, stage: 'WB' };
+        }
+        if (wbEntry && wbEntry.stage === 'WB') {
+            this.activeInstructions.delete(wbEntry.instructionIndex);
+        }
+    } else {
+        // Normal advancement
+        this.advanceAllStages(newCycle);
+    }
+    
+    this.grid.push(newCycle);
+    this.currentCycle++;
+}
+\end{lstlisting}
+
+\section{Pipeline Execution}
+
+\subsection{Complete Simulation}
+
+The simulator runs until all instructions complete:
+
+\begin{lstlisting}[language=TypeScript, caption=Complete Pipeline Execution]
+public runComplete(): PipelineState {
+    this.reset();
+    
+    const maxCycles = this.instructions.length * 10;
+    
+    while (this.currentCycle < maxCycles) {
+        this.stepCycle();
+        
+        // Check if all instructions completed
+        if (this.activeInstructions.size === 0 &&
+            this.nextInstructionIndex >= this.instructions.length) {
+            // Run a few more cycles to clear pipeline
+            for (let i = 0; i < 5; i++) {
+                this.stepCycle();
+            }
+            break;
+        }
+    }
+    
+    return this.getState();
+}
+\end{lstlisting}
+
+\subsection{Execution Example}
+
+\textbf{Program:}
+\begin{lstlisting}[language=SimpleRisc]
+add r0, r1, r2    # I0
+add r3, r0, r4    # I1 (reads r0 from I0)
+add r5, r6, r7    # I2 (no dependency)
+\end{lstlisting}
+
+\textbf{Pipeline Execution:}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|c|c|c|c|c|c|l|}
+\hline
+\textbf{Cycle} & \textbf{IF} & \textbf{ID} & \textbf{EX} & \textbf{MEM} & \textbf{WB} & \textbf{Notes} \\
+\hline
+0 & I0 & - & - & - & - & \\
+1 & I1 & I0 & - & - & - & \\
+2 & I1* & I1* & I0 & - & - & Stall: I1 needs R0 \\
+3 & I1* & I1* & NOP & I0 & - & Bubble inserted \\
+4 & I1* & I1* & NOP & NOP & I0 & I0 writes R0 \\
+5 & I2 & I1 & NOP & NOP & NOP & I1 can proceed \\
+6 & - & I2 & I1 & NOP & NOP & \\
+7 & - & - & I2 & I1 & NOP & \\
+8 & - & - & - & I2 & I1 & \\
+9 & - & - & - & - & I2 & \\
+\hline
+\end{tabular}
+\caption{Pipeline Execution with Data-Lock (* = stalled)}
+\end{table}
+
+\textbf{Analysis:}
+\begin{itemize}
+    \item Total cycles: 10
+    \item Instructions: 3
+    \item CPI: 10/3 = 3.33
+    \item Hazards: 1 (I0 $\rightarrow$ I1 on R0)
+    \item Bubbles: 3
+    \item Stall cycles: 3
+\end{itemize}
+
+\section{Performance Metrics}
+
+\subsection{Cycles Per Instruction (CPI)}
+
+\begin{equation}
+CPI = \frac{\text{Total Cycles}}{\text{Number of Instructions}}
+\end{equation}
+
+Ideal CPI for 5-stage pipeline: 1.0 (perfect pipelining)
+
+Actual CPI depends on:
+\begin{itemize}
+    \item Data dependencies (RAW hazards)
+    \item Pipeline fill/drain time
+    \item Instruction mix
+\end{itemize}
+
+\subsection{Pipeline Utilization}
+
+\begin{equation}
+\text{Utilization} = \frac{\text{Useful Cycles}}{\text{Total Stage-Cycles}} \times 100\%
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item Useful Cycles = cycles with actual instructions
+    \item Total Stage-Cycles = Total Cycles $\times$ 5 stages
+\end{itemize}
+
+\subsection{Hazard Frequency}
+
+\begin{equation}
+\text{Hazard Rate} = \frac{\text{Number of Hazards}}{\text{Number of Instructions}} \times 100\%
+\end{equation}
+
+\subsection{Stall Penalty}
+
+\begin{equation}
+\text{Stall Penalty} = \text{Total Cycles} - \text{Ideal Cycles}
+\end{equation}
+
+Where Ideal Cycles = Number of Instructions + 4 (pipeline depth - 1)
+
+\section{Optimization Opportunities}
+
+\subsection{Data Forwarding}
+
+\textbf{Current:} Wait for WB stage
+
+\textbf{With Forwarding:} Bypass from EX/MEM to EX
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Scenario} & \textbf{Without Forwarding} & \textbf{With Forwarding} \\
+\hline
+EX $\rightarrow$ EX & 3 stall cycles & 0 stall cycles \\
+MEM $\rightarrow$ EX & 2 stall cycles & 0 stall cycles \\
+WB $\rightarrow$ EX & 1 stall cycle & 0 stall cycles \\
+\hline
+\end{tabular}
+\caption{Forwarding Impact}
+\end{table}
+
+\subsection{Instruction Scheduling}
+
+Compiler can reorder independent instructions to avoid hazards:
+
+\textbf{Original:}
+\begin{lstlisting}[language=SimpleRisc]
+add r0, r1, r2    # I0
+add r3, r0, r4    # I1 (depends on I0)
+add r5, r6, r7    # I2 (independent)
+\end{lstlisting}
+
+\textbf{Scheduled:}
+\begin{lstlisting}[language=SimpleRisc]
+add r0, r1, r2    # I0
+add r5, r6, r7    # I2 (moved up, fills bubble)
+add r3, r0, r4    # I1 (delayed, no stall needed)
+\end{lstlisting}
+
+Result: Reduced stalls, better CPI
+
+\section{Validation}
+
+\subsection{Test Cases}
+
+\begin{enumerate}
+    \item \textbf{No Hazards:} Independent instructions
+    \item \textbf{Single RAW:} One dependency
+    \item \textbf{Multiple RAW:} Chain of dependencies
+    \item \textbf{Complex Patterns:} Fibonacci, loops
+\end{enumerate}
+
+\subsection{Correctness Verification}
+
+\begin{itemize}
+    \item All instructions execute in program order
+    \item Hazards correctly detected
+    \item Stalls properly implemented
+    \item Final register values match expected results
+    \item No instructions lost or duplicated
+\end{itemize}
+
+\section{Summary}
+
+This chapter described the pipeline simulator implementation, including the data-lock mechanism for RAW hazard resolution. The simulator provides cycle-accurate execution tracking with comprehensive metrics for performance analysis. The next chapter describes the web-based visualization interface.

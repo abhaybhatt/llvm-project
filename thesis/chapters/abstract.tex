@@ -1,0 +1,38 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+This thesis presents the design and implementation of a complete LLVM compiler backend for the SimpleRisc architecture, coupled with an interactive web-based pipeline simulator. The work addresses the educational need for a comprehensive toolchain that demonstrates modern compiler design principles and processor pipeline behavior in an accessible, visual manner.
+
+\vspace{0.5cm}
+
+The SimpleRisc architecture is a 32-bit RISC (Reduced Instruction Set Computer) processor designed for educational purposes, featuring 16 general-purpose registers and a 5-stage pipeline (Instruction Fetch, Instruction Decode, Execute, Memory Access, and Write Back). This thesis contributes a full LLVM backend implementation that enables compilation of C programs to SimpleRisc assembly language, along with an interactive simulator that visualizes pipeline execution and hazard detection.
+
+\vspace{0.5cm}
+
+\textbf{Key Contributions:}
+
+\begin{itemize}
+    \item \textbf{LLVM Backend Implementation:} A complete compiler backend integrated into LLVM 22.0, supporting instruction selection, register allocation, and code generation for SimpleRisc architecture.
+    
+    \item \textbf{Pipeline Simulator:} A web-based interactive simulator built with React and TypeScript that provides real-time visualization of the 5-stage pipeline, including instruction flow, hazard detection, and performance metrics.
+    
+    \item \textbf{Data-Lock Hazard Resolution:} Implementation of a data-lock mechanism for RAW (Read-After-Write) hazard detection and resolution through pipeline stalls and bubble insertion.
+    
+    \item \textbf{Performance Analysis Tools:} Comprehensive metrics including CPI (Cycles Per Instruction), hazard frequency analysis, and pipeline utilization visualization.
+    
+    \item \textbf{Educational Framework:} An integrated toolchain demonstrating the complete compilation and execution pipeline from C source code to visual pipeline execution.
+\end{itemize}
+
+\vspace{0.5cm}
+
+The implementation successfully compiles C programs to SimpleRisc assembly with optimization levels -O1 and above, achieving CPI values ranging from 1.4 to 3.5 depending on code characteristics and data dependencies. The web-based simulator provides an intuitive interface for understanding pipeline behavior, with color-coded visualization of normal execution (green), stalled instructions (yellow), and pipeline bubbles (red).
+
+\vspace{0.5cm}
+
+Performance comparisons with other RISC architectures (RISC-V, MIPS) demonstrate that SimpleRisc achieves comparable code density and execution efficiency while maintaining simplicity suitable for educational purposes. The complete toolchain serves as an effective teaching aid for computer architecture courses, compiler design, and processor pipeline concepts.
+
+\vspace{0.5cm}
+
+\textbf{Keywords:} LLVM, Compiler Backend, RISC Architecture, Pipeline Simulation, Hazard Detection, Computer Architecture Education, Web-based Simulator, Data-Lock Mechanism
+
+\clearpage

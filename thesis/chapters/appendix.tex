@@ -1,0 +1,470 @@
+\chapter{Appendices}
+
+\section{Installation and Setup}
+
+\subsection{LLVM Backend Installation}
+
+\subsubsection{Prerequisites}
+
+\begin{lstlisting}[language=bash]
+# Required tools
+sudo apt-get install build-essential cmake ninja-build
+sudo apt-get install python3 git
+
+# Recommended
+sudo apt-get install clang lld
+\end{lstlisting}
+
+\subsubsection{Building LLVM with SimpleRisc Backend}
+
+\begin{lstlisting}[language=bash]
+# Clone LLVM project
+git clone https://github.com/abhaybhatt/llvm-project.git
+cd llvm-project
+
+# Create build directory
+mkdir build
+cd build
+
+# Configure with CMake
+cmake -G Ninja ../llvm \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DLLVM_ENABLE_PROJECTS="clang" \
+    -DLLVM_TARGETS_TO_BUILD="X86;SimpleRisc" \
+    -DCMAKE_INSTALL_PREFIX=/usr/local
+
+# Build (takes 30-60 minutes)
+ninja
+
+# Install (optional)
+sudo ninja install
+\end{lstlisting}
+
+\subsubsection{Verifying Installation}
+
+\begin{lstlisting}[language=bash]
+# Check if SimpleRisc target is available
+./bin/llc --version | grep simplerisc
+
+# Should output:
+# simplerisc - 32-bit SimpleRisc
+\end{lstlisting}
+
+\subsection{Web Simulator Installation}
+
+\subsubsection{Prerequisites}
+
+\begin{lstlisting}[language=bash]
+# Install Node.js (v18 or higher)
+curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Verify installation
+node --version  # Should be v18+
+npm --version   # Should be 9+
+\end{lstlisting}
+
+\subsubsection{Running the Simulator}
+
+\begin{lstlisting}[language=bash]
+# Navigate to simulator directory
+cd simplerisc-simulator
+
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+
+# Open browser to http://localhost:5173
+\end{lstlisting}
+
+\subsubsection{Building for Production}
+
+\begin{lstlisting}[language=bash]
+# Build optimized version
+npm run build
+
+# Preview production build
+npm run preview
+
+# Deploy (output in dist/ directory)
+# Can be hosted on any static web server
+\end{lstlisting}
+
+\section{Usage Examples}
+
+\subsection{Compiling C to SimpleRisc Assembly}
+
+\subsubsection{Example 1: Simple Addition}
+
+\begin{lstlisting}[language=C, caption=add.c]
+int add(int a, int b) {
+    return a + b;
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+# Compile to LLVM IR
+clang -S -emit-llvm -O1 -target x86_64 add.c -o add.ll
+
+# Generate SimpleRisc assembly
+llc -march=simplerisc add.ll -o add.s
+
+# View output
+cat add.s
+\end{lstlisting}
+
+\textbf{Output:}
+\begin{lstlisting}[language=SimpleRisc]
+add:
+    add r0, r1, r0
+    ret
+\end{lstlisting}
+
+\subsubsection{Example 2: Fibonacci}
+
+\begin{lstlisting}[language=C, caption=fibonacci.c]
+int fibonacci(int n) {
+    int a = 0, b = 1, temp;
+    for (int i = 0; i < n; i++) {
+        temp = a + b;
+        a = b;
+        b = temp;
+    }
+    return a;
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+# Compile with optimization
+clang -S -emit-llvm -O2 -target x86_64 fibonacci.c -o fibonacci.ll
+llc -march=simplerisc fibonacci.ll -o fibonacci.s
+\end{lstlisting}
+
+\subsection{Running Programs in Simulator}
+
+\begin{enumerate}
+    \item Open simulator in browser
+    \item Select "Fibonacci" from examples dropdown
+    \item Click "Load" to load program
+    \item Set initial registers if needed
+    \item Click "Run Pipeline" to see visualization
+    \item Analyze hazards and performance metrics
+\end{enumerate}
+
+\section{Complete Example Programs}
+
+\subsection{Factorial}
+
+\begin{lstlisting}[language=C, caption=Factorial (Iterative)]
+int factorial(int n) {
+    int result = 1;
+    for (int i = 2; i <= n; i++) {
+        result *= i;
+    }
+    return result;
+}
+\end{lstlisting}
+
+\subsection{Array Sum}
+
+\begin{lstlisting}[language=C, caption=Array Sum]
+int array_sum(int arr[], int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++) {
+        sum += arr[i];
+    }
+    return sum;
+}
+\end{lstlisting}
+
+\subsection{Polynomial Evaluation}
+
+\begin{lstlisting}[language=C, caption=Polynomial: ax^2 + bx + c]
+int polynomial(int x, int a, int b, int c) {
+    int x_squared = x * x;
+    int ax2 = a * x_squared;
+    int bx = b * x;
+    return ax2 + bx + c;
+}
+\end{lstlisting}
+
+\section{SimpleRisc Instruction Reference}
+
+\subsection{Arithmetic Instructions}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{5cm}|l|}
+\hline
+\textbf{Mnemonic} & \textbf{Format} & \textbf{Operation} & \textbf{Flags} \\
+\hline
+ADD & rd, rs1, rs2 & rd = rs1 + rs2 & - \\
+ADDi & rd, rs1, imm & rd = rs1 + imm & - \\
+SUB & rd, rs1, rs2 & rd = rs1 - rs2 & - \\
+SUBi & rd, rs1, imm & rd = rs1 - imm & - \\
+MUL & rd, rs1, rs2 & rd = rs1 * rs2 & - \\
+MULi & rd, rs1, imm & rd = rs1 * imm & - \\
+DIV & rd, rs1, rs2 & rd = rs1 / rs2 & - \\
+\hline
+\end{tabular}
+\caption{Arithmetic Instructions}
+\end{table}
+
+\subsection{Logical Instructions}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{5cm}|l|}
+\hline
+\textbf{Mnemonic} & \textbf{Format} & \textbf{Operation} & \textbf{Flags} \\
+\hline
+AND & rd, rs1, rs2 & rd = rs1 \& rs2 & - \\
+ANDi & rd, rs1, imm & rd = rs1 \& imm & - \\
+OR & rd, rs1, rs2 & rd = rs1 | rs2 & - \\
+ORi & rd, rs1, imm & rd = rs1 | imm & - \\
+NOT & rd, rs1 & rd = \textasciitilde rs1 & - \\
+\hline
+\end{tabular}
+\caption{Logical Instructions}
+\end{table}
+
+\subsection{Shift Instructions}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{5cm}|l|}
+\hline
+\textbf{Mnemonic} & \textbf{Format} & \textbf{Operation} & \textbf{Flags} \\
+\hline
+LSL & rd, rs1, rs2 & rd = rs1 << rs2 & - \\
+LSLi & rd, rs1, imm & rd = rs1 << imm & - \\
+LSR & rd, rs1, rs2 & rd = rs1 >> rs2 (logical) & - \\
+LSRi & rd, rs1, imm & rd = rs1 >> imm & - \\
+ASR & rd, rs1, rs2 & rd = rs1 >> rs2 (arithmetic) & - \\
+ASRi & rd, rs1, imm & rd = rs1 >> imm & - \\
+\hline
+\end{tabular}
+\caption{Shift Instructions}
+\end{table}
+
+\subsection{Memory Instructions}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{5cm}|l|}
+\hline
+\textbf{Mnemonic} & \textbf{Format} & \textbf{Operation} & \textbf{Flags} \\
+\hline
+LD & rd, [rs1, imm] & rd = Memory[rs1 + imm] & - \\
+ST & rd, [rs1, imm] & Memory[rs1 + imm] = rd & - \\
+\hline
+\end{tabular}
+\caption{Memory Instructions}
+\end{table}
+
+\subsection{Control Flow Instructions}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{5cm}|l|}
+\hline
+\textbf{Mnemonic} & \textbf{Format} & \textbf{Operation} & \textbf{Flags} \\
+\hline
+CMP & rs1, rs2 & Compare rs1 and rs2 & E, GT \\
+CMPi & rs1, imm & Compare rs1 and imm & E, GT \\
+BEQ & offset & Branch if equal & Uses E \\
+BNE & offset & Branch if not equal & Uses E \\
+BGT & offset & Branch if greater & Uses GT \\
+BLT & offset & Branch if less & Uses GT, E \\
+BGE & offset & Branch if greater/equal & Uses GT, E \\
+BLE & offset & Branch if less/equal & Uses GT, E \\
+B & offset & Unconditional branch & - \\
+CALL & offset & Function call & - \\
+RET & - & Return from function & - \\
+\hline
+\end{tabular}
+\caption{Control Flow Instructions}
+\end{table}
+
+\section{Performance Tuning Guide}
+
+\subsection{Writing Efficient C Code}
+
+\begin{enumerate}
+    \item \textbf{Minimize Dependencies:}
+    \begin{lstlisting}[language=C]
+// Bad: Sequential dependencies
+int a = x + y;
+int b = a + z;
+int c = b + w;
+
+// Good: Independent operations
+int a = x + y;
+int b = z + w;
+int c = a + b;
+    \end{lstlisting}
+    
+    \item \textbf{Use Compiler Optimizations:}
+    \begin{itemize}
+        \item Always use -O1 or higher
+        \item -O2 for production code
+        \item -O3 for maximum performance
+    \end{itemize}
+    
+    \item \textbf{Avoid Unnecessary Variables:}
+    \begin{lstlisting}[language=C]
+// Bad: Extra variable
+int temp = a + b;
+return temp;
+
+// Good: Direct return
+return a + b;
+    \end{lstlisting}
+\end{enumerate}
+
+\subsection{Understanding CPI}
+
+\textbf{CPI (Cycles Per Instruction)} indicates pipeline efficiency:
+
+\begin{itemize}
+    \item \textbf{CPI = 1.0:} Perfect pipelining (impossible with hazards)
+    \item \textbf{CPI = 1.5-2.0:} Good performance (few hazards)
+    \item \textbf{CPI = 2.0-3.0:} Moderate performance (some hazards)
+    \item \textbf{CPI > 3.0:} Poor performance (many hazards)
+\end{itemize}
+
+\textbf{Improving CPI:}
+\begin{enumerate}
+    \item Reduce data dependencies
+    \item Reorder independent instructions
+    \item Use compiler optimization
+    \item Consider algorithm changes
+\end{enumerate}
+
+\section{Troubleshooting}
+
+\subsection{Common Compilation Errors}
+
+\subsubsection{Error: "Cannot select: store"}
+
+\textbf{Cause:} Attempting to compile with -O0
+
+\textbf{Solution:} Use -O1 or higher
+\begin{lstlisting}[language=bash]
+clang -S -emit-llvm -O1 -target x86_64 file.c -o file.ll
+\end{lstlisting}
+
+\subsubsection{Error: "Unknown target triple"}
+
+\textbf{Cause:} Missing target specification
+
+\textbf{Solution:} Add -target flag
+\begin{lstlisting}[language=bash]
+clang -S -emit-llvm -O1 -target x86_64 file.c -o file.ll
+\end{lstlisting}
+
+\subsection{Simulator Issues}
+
+\subsubsection{Pipeline showing "No data yet"}
+
+\textbf{Cause:} Pipeline not executed
+
+\textbf{Solution:} Click "Run Pipeline" button after loading program
+
+\subsubsection{Registers not updating}
+
+\textbf{Cause:} Program not loaded
+
+\textbf{Solution:} Click "Load" before "Step" or "Run"
+
+\section{API Reference}
+
+\subsection{PipelineSimulator Class}
+
+\begin{lstlisting}[language=TypeScript]
+class PipelineSimulator {
+  // Load instructions
+  loadInstructions(instructions: Instruction[]): void
+  
+  // Reset simulator
+  reset(): void
+  
+  // Execute one cycle
+  stepCycle(): void
+  
+  // Run complete simulation
+  runComplete(): PipelineState
+  
+  // Get current state
+  getState(): PipelineState
+  
+  // Detect RAW hazard
+  private detectRAWHazard(
+    consumer: Instruction,
+    consumerIndex: number
+  ): boolean
+}
+\end{lstlisting}
+
+\subsection{SimpleRiscVM Class}
+
+\begin{lstlisting}[language=TypeScript]
+class SimpleRiscVM {
+  // Load assembly code
+  loadAssembly(code: string): void
+  
+  // Execute one instruction
+  step(): void
+  
+  // Run until completion
+  run(): void
+  
+  // Reset VM state
+  reset(): void
+  
+  // Get register value
+  getRegister(name: string): number
+  
+  // Set register value
+  setRegister(name: string, value: number): void
+  
+  // Get current PC
+  getPC(): number
+  
+  // Get execution status
+  getStatus(): 'ready' | 'running' | 'finished' | 'paused'
+}
+\end{lstlisting}
+
+\section{Glossary}
+
+\begin{description}
+    \item[CPI] Cycles Per Instruction - Average number of clock cycles per instruction
+    \item[RAW Hazard] Read-After-Write hazard - Data dependency where an instruction reads a register before a previous instruction writes it
+    \item[Pipeline Bubble] NOP (No Operation) inserted to resolve hazards
+    \item[Data-Lock] Mechanism preventing instruction from leaving decode stage until data is available
+    \item[Stall] Freezing pipeline stages to wait for hazard resolution
+    \item[Forwarding] Bypassing data from later stages to earlier stages
+    \item[LLVM IR] LLVM Intermediate Representation - Platform-independent code representation
+    \item[TableGen] LLVM's domain-specific language for target description
+    \item[DAG] Directed Acyclic Graph - Representation used in instruction selection
+\end{description}
+
+\section{Acknowledgments}
+
+This work would not have been possible without:
+
+\begin{itemize}
+    \item The LLVM Project and its comprehensive documentation
+    \item The open-source community for tools and libraries
+    \item Faculty advisors for guidance and feedback
+    \item Fellow students for testing and suggestions
+    \item Family and friends for support throughout this work
+\end{itemize}
