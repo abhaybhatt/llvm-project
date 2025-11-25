@@ -47,6 +47,8 @@ add_llvm_target(SimpleRiscCodeGen
   SimpleRiscISelLowering.cpp
   SimpleRiscFrameLowering.cpp
   SimpleRiscISelDAGToDAG.cpp
+  SimpleRiscAsmPrinter.cpp
+  SimpleRiscMCInstLower.cpp
 
   LINK_COMPONENTS
   Analysis

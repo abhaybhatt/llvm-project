@@ -18,6 +18,9 @@
 #include "llvm/MC/MCRegisterInfo.h"
 #include "llvm/MC/MCSubtargetInfo.h"
 #include "llvm/MC/TargetRegistry.h"
+#include "llvm/MC/MCObjectFileInfo.h"
+#include "llvm/MC/MCStreamer.h"
+#include "llvm/MC/MCELFStreamer.h"
 
 using namespace llvm;
 
@@ -64,9 +67,28 @@ static MCInstPrinter *createSimpleRiscMCInstPrinter(const Triple &T,
   return new SimpleRiscInstPrinter(MAI, MII, MRI);
 }
 
+static MCObjectFileInfo *
+createSimpleRiscMCObjectFileInfo(MCContext &Ctx, bool PIC,
+                                 bool LargeCodeModel = false) {
+  MCObjectFileInfo *MOFI = new MCObjectFileInfo();
+  MOFI->initMCObjectFileInfo(Ctx, PIC, LargeCodeModel);
+  return MOFI;
+}
+
+static MCStreamer *createSimpleRiscELFStreamer(const Triple &T, MCContext &Ctx,
+                                               std::unique_ptr<MCAsmBackend> &&MAB,
+                                               std::unique_ptr<MCObjectWriter> &&MOW,
+                                               std::unique_ptr<MCCodeEmitter> &&MCE) {
+  return createELFStreamer(Ctx, std::move(MAB), std::move(MOW), std::move(MCE));
+}
+
 extern "C" LLVM_EXTERNAL_VISIBILITY void LLVMInitializeSimpleRiscTargetMC() {
   // Register the MC asm info.
   RegisterMCAsmInfoFn X(getTheSimpleRisc32Target(), createSimpleRiscMCAsmInfo);
+
+  // Register the MC object file info.
+  TargetRegistry::RegisterMCObjectFileInfo(getTheSimpleRisc32Target(),
+                                           createSimpleRiscMCObjectFileInfo);
 
   // Register the MC instruction info.
   TargetRegistry::RegisterMCInstrInfo(getTheSimpleRisc32Target(),
@@ -91,4 +113,8 @@ extern "C" LLVM_EXTERNAL_VISIBILITY void LLVMInitializeSimpleRiscTargetMC() {
   // Register the ASM backend.
   TargetRegistry::RegisterMCAsmBackend(getTheSimpleRisc32Target(),
                                        createSimpleRiscAsmBackend);
+
+  // Register the ELF streamer.
+  TargetRegistry::RegisterELFStreamer(getTheSimpleRisc32Target(),
+                                      createSimpleRiscELFStreamer);
 }

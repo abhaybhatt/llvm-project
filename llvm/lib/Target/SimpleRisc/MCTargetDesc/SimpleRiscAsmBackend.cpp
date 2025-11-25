@@ -90,6 +90,19 @@ bool SimpleRiscAsmBackend::fixupNeedsRelaxation(const MCFixup &Fixup,
   return false;
 }
 
+MCFixupKindInfo SimpleRiscAsmBackend::getFixupKindInfo(MCFixupKind Kind) const {
+  const static MCFixupKindInfo Infos[] = {
+      {"fixup_simplerisc_pcrel", 0, 32, 0},
+  };
+
+  if (Kind < FirstTargetFixupKind)
+    return MCAsmBackend::getFixupKindInfo(Kind);
+
+  assert(unsigned(Kind - FirstTargetFixupKind) < getNumFixupKinds() &&
+         "Invalid kind!");
+  return Infos[Kind - FirstTargetFixupKind];
+}
+
 std::unique_ptr<MCObjectTargetWriter>
 SimpleRiscAsmBackend::createObjectTargetWriter() const {
   return createSimpleRiscELFObjectWriter(OSABI);

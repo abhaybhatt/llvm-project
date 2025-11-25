@@ -20,11 +20,20 @@
 
 namespace llvm {
 class SimpleRiscTargetMachine;
+class AsmPrinter;
 class FunctionPass;
+class MCInst;
+class MachineInstr;
+class PassRegistry;
 
 // Instruction selection pass
 FunctionPass *createSimpleRiscISelDag(SimpleRiscTargetMachine &TM,
                                       CodeGenOptLevel OptLevel);
+
+void initializeSimpleRiscDAGToDAGISelPass(PassRegistry &);
+
+void LowerSimpleRiscMachineInstrToMCInst(const MachineInstr *MI, MCInst &OutMI,
+                                         AsmPrinter &AP);
 
 } // end namespace llvm
 

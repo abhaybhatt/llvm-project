@@ -22,6 +22,7 @@ include "SimpleRiscInstrInfo.td"
 //different processor type(different pipelines etc)
 //clang -target myrisc -mcpu=<abhay>
 
+def : ProcessorModel<"generic", NoSchedModel, []>;
 def : Processor<"abhay", NoItineraries, []>;
 
 //===----------------------------------------------------------------------===//
