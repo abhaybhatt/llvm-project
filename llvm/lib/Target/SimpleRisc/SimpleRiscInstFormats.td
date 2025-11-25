@@ -177,20 +177,8 @@ class SimpleRisc_Imm<bits<5> op, dag outs, dag ins, string opcodestr,
 //===----------------------------------------------------------------------===//
 // Specialized Immediate Format Variants
 //===----------------------------------------------------------------------===//
-
-// Immediate format with "u" modifier (zero-extend)
-class SimpleRisc_ImmU<bits<5> op, dag outs, dag ins, string opcodestr,
-                      string argstr, list<dag> pattern>
-  : SimpleRisc_Imm<op, outs, ins, opcodestr, argstr, pattern> {
-  let modifier = 0b01;  // Zero-extend
-}
-
-// Immediate format with "h" modifier (load high part)
-class SimpleRisc_ImmH<bits<5> op, dag outs, dag ins, string opcodestr,
-                      string argstr, list<dag> pattern>
-  : SimpleRisc_Imm<op, outs, ins, opcodestr, argstr, pattern> {
-  let modifier = 0b10;  // Load high part
-}
+// NOTE: Modifier variants (ImmU, ImmH) will be added later when needed.
+// For now, all immediate instructions use modifier = 00 (sign-extend)
 
 //===----------------------------------------------------------------------===//
 // Pseudo Instructions

@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "TargetInfo/SimpleRiscTargetInfo.h"
+#include "SimpleRiscTargetInfo.h"
 #include "llvm/MC/TargetRegistry.h"
 #include "llvm/Support/Compiler.h"
 
@@ -18,6 +18,6 @@ Target &llvm::getTheSimpleRisc32Target() {
 }
 
 extern "C" LLVM_EXTERNAL_VISIBILITY void LLVMInitializeSimpleRiscTargetInfo() {
-  RegisterTarget<Triple::simple_risc32> X(getTheSimpleRisc32Target(), "simple_risc32",
-                                          "32-bit SimpleRisc", "SimpleRisc");
+  RegisterTarget<Triple::simplerisc> X(getTheSimpleRisc32Target(), "simplerisc",
+                                       "32-bit SimpleRisc", "SimpleRisc");
 }

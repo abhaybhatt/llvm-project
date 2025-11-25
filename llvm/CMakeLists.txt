@@ -541,6 +541,7 @@ set(LLVM_ALL_TARGETS
   NVPTX
   PowerPC
   RISCV
+  SimpleRisc
   Sparc
   SPIRV
   SystemZ

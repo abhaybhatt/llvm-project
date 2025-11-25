@@ -9,11 +9,6 @@ class SimpleRiscReg<bits<4> Enc, string n, list<string> alt = []> : Register<n> 
   let AltNames = alt;
 }
 
-// Define alternate name index for special registers
-let Namespace = "SimpleRisc" in {
-  def ABIRegAltName : RegAltNameIndex;
-}
-
 //===----------------------------------------------------------------------===//
 // General Purpose Registers (GPR)
 //===----------------------------------------------------------------------===//
@@ -22,20 +17,10 @@ let Namespace = "SimpleRisc" in {
 // r14: Stack pointer (sp)
 // r15: Return address register (ra)
 
-let RegAltNameIndices = [ABIRegAltName] in {
-  // General purpose registers r0-r13
-  foreach i = 0-13 in {
-    def R#i : SimpleRiscReg<i, "r"#i>, DwarfRegNum<[i]>;
-  }
-  
-  // Special registers with aliases
-  def R14 : SimpleRiscReg<14, "r14", ["sp"]>, DwarfRegNum<[14]>;  // Stack Pointer
-  def R15 : SimpleRiscReg<15, "r15", ["ra"]>, DwarfRegNum<[15]>;  // Return Address
+// All general purpose registers
+foreach i = 0-15 in {
+  def R#i : SimpleRiscReg<i, "r"#i>, DwarfRegNum<[i]>;
 }
-
-// Create aliases for special registers
-def SP : SimpleRiscReg<14, "sp">, DwarfRegAlias<R14>;
-def RA : SimpleRiscReg<15, "ra">, DwarfRegAlias<R15>;
 
 //===----------------------------------------------------------------------===//
 // Internal Flags Register (not visible to programmer)
@@ -43,8 +28,10 @@ def RA : SimpleRiscReg<15, "ra">, DwarfRegAlias<R15>;
 
 // FLAGS register contains E (equal) and GT (greater than) fields
 // This is used internally for condition codes
-// Use encoding 16 (outside the 0-15 range of normal registers)
-def FLAGS : SimpleRiscReg<16, "flags">;
+// Not encoded in instructions (internal only)
+def FLAGS : Register<"flags"> {
+  let Namespace = "SimpleRisc";
+}
 
 //===----------------------------------------------------------------------===//
 // Register Classes
@@ -56,10 +43,10 @@ def FLAGS : SimpleRiscReg<16, "flags">;
 def GPR : RegisterClass<"SimpleRisc", [i32], 32, (add
     // General purpose registers (r0-r13) - most preferred
     (sequence "R%u", 0, 13),
-    // Stack pointer (r14/sp) - less preferred
-    R14, SP,
-    // Return address (r15/ra) - least preferred
-    R15, RA
+    // Stack pointer (r14) - less preferred
+    R14,
+    // Return address (r15) - least preferred
+    R15
 )>;
 
 // CCR: Condition Code Register class

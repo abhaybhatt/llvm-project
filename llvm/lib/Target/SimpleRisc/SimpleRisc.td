@@ -4,9 +4,8 @@ include "llvm/Target/Target.td"
 // SimpleRisc subtarget features and instruction predicates.
 //===----------------------------------------------------------------------===//
 
-//different hardware type 32 bit, 64 bit
-
-def SimpleRisc32            : HwMode<"-64bit">;
+// SimpleRisc is a 32-bit architecture
+// HwMode can be added later if we need to support multiple modes
 
 //===----------------------------------------------------------------------===//
 // Registers, calling conventions, instruction descriptions.
